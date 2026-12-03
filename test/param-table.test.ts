@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { AGX_PARAMS } from "../src/agx/params";
+import { FILMIC_PARAMS } from "../src/filmic/params";
+import { SIGMOID_PARAMS } from "../src/sigmoid/params";
 import { declarations, defaults, qualify, readParams, unqualify, uniformDeclarations, withinRange, type ParamTable } from "../src/param-table";
 
 const TABLE = {
@@ -8,6 +11,11 @@ const TABLE = {
 } as const satisfies ParamTable;
 
 describe("declarations", () => {
+  it("labels the transforms' params in Canadian spelling", () => {
+    const labels = [AGX_PARAMS, FILMIC_PARAMS, SIGMOID_PARAMS].flatMap((t) => declarations(t).map((d) => d.label ?? ""));
+    expect(labels.filter((l) => /\b(color|gray|center)/i.test(l))).toEqual([]);
+  });
+
   it("declares each param with its type, default, range and label", () => {
     expect(declarations(TABLE)).toEqual([
       { key: "gain", glslType: "float", default: 1, range: { min: 0, max: 4 }, label: "gain" },

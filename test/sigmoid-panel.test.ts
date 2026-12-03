@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-// The Tone mapper panel on a photo that renders with Sigmoid: darktable's
+// The Parametric Tone Mappers panel on a photo that renders with Sigmoid: darktable's
 // controls with their units, what the colour processing hides, the presets,
 // the curve, reset, and the switch from another transform.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { agxTransform } from "../src/agx/transform";
 import { filmicTransform } from "../src/filmic/transform";
-import { INACTIVE_HINT, TonePanel, resetActive } from "../src/panel/Panel";
+import { TonePanel, resetActive } from "../src/panel/Panel";
 import { readParams, unqualify } from "../src/param-table";
 import { initRuntime } from "../src/runtime";
 import { SIGMOID_DEFAULTS, SIGMOID_PARAMS } from "../src/sigmoid/params";
@@ -32,6 +32,13 @@ const sigmoidBag = () => readParams(SIGMOID_PARAMS, unqualify(SIGMOID_ID, bag())
 const slider = (label: RegExp) => screen.getByRole("slider", { name: label }) as HTMLInputElement;
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 const combobox = (name: string) => screen.getByRole("combobox", { name }) as HTMLSelectElement;
+/** The menu sits in the section of that heading and carries its name, with no other text of that name there. */
+const expectNoStackedLabel = (heading: string, menu: string) => {
+  const section = screen.getByRole("region", { name: heading });
+  expect(within(section).getByRole("combobox", { name: menu })).toBeTruthy();
+  const labels = within(section).queryAllByText(menu).filter((el) => el.tagName !== "H3" && el.tagName !== "OPTION");
+  expect(labels, menu).toEqual([]);
+};
 const key = (k: string) => `${SIGMOID_ID}.${k}`;
 
 afterEach(cleanup);
@@ -39,7 +46,7 @@ afterEach(cleanup);
 describe("a photo on another transform", () => {
   it("offers Sigmoid, one undo step", () => {
     mount({ displayTransform: "rendering.aces" });
-    expect(screen.getByText(INACTIVE_HINT)).toBeTruthy();
+    expect(button("Use Sigmoid (parametric)").title).toBe("Render this photo with Sigmoid and edit its settings here");
     fireEvent.click(button("Use Sigmoid (parametric)"));
     expect(rig.develop.getState().params.displayTransform).toBe(SIGMOID_ID);
     expect(rig.commits).toEqual(["Display transform"]);
@@ -70,7 +77,7 @@ describe("Sigmoid", () => {
 
   it("shows preserve hue in percent, stored as darktable stores it", () => {
     mount({ displayTransform: SIGMOID_ID });
-    fireEvent.change(slider(/^Preserve hue \(%\)/), { target: { value: "40" } });
+    fireEvent.change(slider(/^Preserve hue$/), { target: { value: "40" } });
     expect(bag()[key("hue_preservation")]).toBe(40);
   });
 
@@ -83,6 +90,21 @@ describe("Sigmoid", () => {
     expect(screen.queryByRole("button", { name: "Primaries" })).toBeNull();
   });
 
+  it("shows no tab bar while RGB ratio leaves Settings the only tab", () => {
+    mount({ displayTransform: SIGMOID_ID });
+    fireEvent.change(combobox("Colour processing"), { target: { value: "1" } });
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(slider(/^Contrast/)).toBeTruthy();
+  });
+
+  // The section's heading names a menu that opens it; a field label would stack a second heading in the same look.
+  it("gives a menu that opens its section no label of its own, the heading naming it", () => {
+    mount({ displayTransform: SIGMOID_ID });
+    expectNoStackedLabel("Colour processing", "Colour processing");
+    fireEvent.click(button("Primaries"));
+    expectNoStackedLabel("Primaries", "Base primaries");
+  });
+
   it("returns to Settings when RGB ratio hides the Primaries tab it was on", () => {
     mount({ displayTransform: SIGMOID_ID });
     fireEvent.click(button("Primaries"));
@@ -93,11 +115,11 @@ describe("Sigmoid", () => {
   it("shows the attenuations and purity in percent and the rotations in degrees", () => {
     mount({ displayTransform: SIGMOID_ID });
     fireEvent.click(button("Primaries"));
-    fireEvent.change(slider(/^Red attenuation \(%\)/), { target: { value: "25" } });
+    fireEvent.change(slider(/^Red inset$/), { target: { value: "25" } });
     expect(bag()[key("red_inset")]).toBeCloseTo(0.25, 12);
-    fireEvent.change(slider(/^Blue rotation \(°\)/), { target: { value: "-3" } });
+    fireEvent.change(slider(/^Blue rotation$/), { target: { value: "-3" } });
     expect(bag()[key("blue_rotation")]).toBeCloseTo((-3 * Math.PI) / 180, 12);
-    fireEvent.change(slider(/^Recover purity \(%\)/), { target: { value: "60" } });
+    fireEvent.change(slider(/^Recover purity$/), { target: { value: "60" } });
     expect(bag()[key("purity")]).toBeCloseTo(0.6, 12);
   });
 
@@ -141,9 +163,9 @@ describe("Sigmoid", () => {
     mount({ displayTransform: SIGMOID_ID });
     expect(screen.queryByRole("slider", { name: /^Target white/ })).toBeNull();
     fireEvent.click(button("Show display luminance"));
-    fireEvent.change(slider(/^Target white \(%\)/), { target: { value: "80" } });
+    fireEvent.change(slider(/^Target white$/), { target: { value: "80" } });
     expect(bag()[key("display_white_target")]).toBe(80);
-    expect([slider(/^Target black \(%\)/).min, slider(/^Target black \(%\)/).max]).toEqual(["0", "1"]);
+    expect([slider(/^Target black$/).min, slider(/^Target black$/).max]).toEqual(["0", "1"]);
   });
 
   it("widens a slider to a stored value past its soft range", () => {
@@ -176,7 +198,7 @@ describe("Sigmoid", () => {
   it("resets a primaries slider to zero on a double-click", () => {
     mount({ displayTransform: SIGMOID_ID, bag: { [key("green_inset")]: 0.3 } });
     fireEvent.click(button("Primaries"));
-    fireEvent.doubleClick(slider(/^Green attenuation/));
+    fireEvent.doubleClick(slider(/^Green inset/));
     expect(bag()[key("green_inset")]).toBe(0);
   });
 });

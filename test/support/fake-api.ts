@@ -1,25 +1,32 @@
-// A stand-in Safelight API over real React and zustand: the develop store
+// A stand-in Safelight API over real React and zustand, with only what this
+// extension uses: reading any other member throws, naming it. The develop store
 // holds params and a bag and records commits, dropping one that changes
 // nothing as the core does; the pipeline store holds the Preferences default;
 // the ui kit and the Slider are plain DOM so Testing Library can find controls
-// by their labels. The param scope renews with the bag as the core's does, and
-// maskScope stands in for the Masking panel's scope over a mask's own bag. The
+// by their labels, and a Slider's or Toggle's tooltip sits on its value field
+// or label. Notices are kept as they stand after their updates. The param
+// scope renews with the bag as the core's does, and maskScope stands in for
+// the Masking panel's scope over a mask's own bag. The
 // Slider reproduces the core Slider's reset, value field and commit points but
 // not its pointer drag or animation-frame coalescing (a mouse-up stands in for
 // the end of a drag).
 
 import * as React from "react";
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type {
+  ActiveIdState,
+  BadgeProps,
   ButtonProps,
   DevelopParams,
-  DevelopStoreState,
+  DevelopState,
+  FieldProps,
   FloatCaptureOptions,
   FloatFrame,
+  NoticeOptions,
   PanelContribution,
+  PanelProps,
   ParamScope,
   PipelineContribution,
-  PipelineStoreState,
   RowProps,
   SafelightAPI,
   SectionProps,
@@ -27,9 +34,8 @@ import type {
   SelectProps,
   SliderProps,
   StackProps,
-  StoreApi,
   ToggleProps,
-  UiKit,
+  UITokens,
 } from "../../src/safelight";
 
 const e = React.createElement;
@@ -37,6 +43,29 @@ const e = React.createElement;
 const BUILT_IN_TRANSFORM = "core.pipeline";
 
 const MaskContext = React.createContext<ParamScope | null>(null);
+
+/** `members` behind a proxy that throws on a member it lacks, naming it. */
+export function fake<T extends object>(members: Partial<T>, path: string): T {
+  return new Proxy(members, {
+    get(obj, key, receiver) {
+      if (typeof key === "symbol" || key === "then" || key === "toJSON" || key === "$$typeof") return Reflect.get(obj, key, receiver);
+      if (!(key in obj)) throw new Error(`The fake API has no ${path}.${key}. Add it to test/support/fake-api.ts.`);
+      return Reflect.get(obj, key, receiver);
+    },
+  }) as T;
+}
+
+/** A store as the extension sees it: the fake's state behind the strict proxy. */
+function storeOf<Full extends object, Held extends Partial<Full>>(store: UseBoundStore<StoreApi<Held>>, path: string): UseBoundStore<StoreApi<Full>> {
+  const view = (s: Held) => fake<Full>(s, path);
+  return fake<UseBoundStore<StoreApi<Full>>>(
+    Object.assign(<U,>(selector: (s: Full) => U): U => store((s) => selector(view(s))), {
+      getState: () => view(store.getState()),
+      subscribe: (listener: (state: Full, prev: Full) => void) => store.subscribe((s, prev) => listener(view(s), view(prev))),
+    }),
+    `${path} store`,
+  );
+}
 
 // A transform's params keep their defaults in the core's param registry, by qualified key.
 function registeredDefault(pipelines: readonly PipelineContribution[], key: string): unknown {
@@ -61,7 +90,7 @@ function same(a: unknown, b: unknown): boolean {
 
 /** The develop store with the masks' own bags by mask id: the core keeps each in its photo's params.masks, so a
  *  mask's edit is part of the photo's. */
-export interface FakeDevelopState extends DevelopStoreState {
+export interface FakeDevelopState extends Pick<DevelopState, "photoId" | "params" | "paramBag" | "setParam" | "setDynParams" | "commitEdit"> {
   maskBags: Record<string, Record<string, unknown>>;
   /** Adds a mask that was there before any edit, as the masks the Masking panel opens are: part of the last
    *  step's look too. */
@@ -70,7 +99,12 @@ export interface FakeDevelopState extends DevelopStoreState {
 
 const lookOf = (s: FakeDevelopState) => ({ params: s.params, paramBag: s.paramBag, maskBags: s.maskBags });
 
-const ui: UiKit = {
+/** A notice the extension posted, as it stands after its updates. */
+export interface Notice extends NoticeOptions {
+  closed: boolean;
+}
+
+const uiKit = (notices: Notice[]): SafelightAPI["ui"] => fake<SafelightAPI["ui"]>({
   Button: ({ variant: _v, size: _s, active, full: _f, children, ...rest }: ButtonProps) =>
     e("button", { type: "button", "aria-pressed": active, ...rest }, children),
   Select: ({ value, onChange, options, ariaLabel, placeholder, disabled, title }: SelectProps) =>
@@ -88,10 +122,10 @@ const ui: UiKit = {
         e("button", { key: o.value, type: "button", title: o.title, "aria-pressed": o.value === value, onClick: () => onChange(o.value) }, o.label),
       ),
     ),
-  Toggle: ({ checked, onChange, label, ariaLabel }: ToggleProps) =>
+  Toggle: ({ checked, onChange, label, ariaLabel, title }: ToggleProps) =>
     e(
       "label",
-      null,
+      { title },
       e("input", {
         type: "checkbox",
         checked,
@@ -104,16 +138,26 @@ const ui: UiKit = {
   Stack: ({ children }: StackProps) => e("div", null, children),
   Section: ({ title, right, children }: SectionProps) =>
     e("section", { "aria-label": typeof title === "string" ? title : undefined }, e("h3", null, title), right, children),
-  tokens: {
-    surface0: "var(--color-surface-0)",
-    surface2: "var(--color-surface-2)",
-    border: "var(--color-border)",
-    textPrimary: "var(--color-text-primary)",
-    textSecondary: "var(--color-text-secondary)",
-    textMuted: "var(--color-text-muted)",
-    accent: "var(--color-accent)",
+  Badge: ({ children }: BadgeProps) => e("span", null, children),
+  Field: ({ label, title, children }: FieldProps) => e("div", { title }, label == null ? null : e("span", null, label), children),
+  tokens: fake<UITokens>(
+    {
+      surface0: "var(--color-surface-0)",
+      surface2: "var(--color-surface-2)",
+      border: "var(--color-border)",
+      textPrimary: "var(--color-text-primary)",
+      textSecondary: "var(--color-text-secondary)",
+      textMuted: "var(--color-text-muted)",
+      accent: "var(--color-accent)",
+    },
+    "api.ui.tokens",
+  ),
+  notify: (notice) => {
+    const held: Notice = { ...(typeof notice === "string" ? { message: notice } : notice), closed: false };
+    notices.push(held);
+    return { update: (next) => void Object.assign(held, next), close: () => void (held.closed = true) };
   },
-};
+}, "api.ui");
 
 // Keys that move a focused range input's value (the core's VALUE_KEYS): a key-up
 // commits after these only, not after undo or redo.
@@ -123,7 +167,7 @@ const VALUE_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "
 // the span and the reset, a double-click resetting and committing, a key-up
 // committing after a value key, and a value field that passes a typed finite
 // number on past the span and commits when it loses focus.
-const Slider = ({ label, value, onChange, onCommit, min = -100, max = 100, step = 1, defaultValue = 0 }: SliderProps) =>
+const Slider = ({ label, value, onChange, onCommit, min = -100, max = 100, step = 1, defaultValue = 0, title }: SliderProps) =>
   e(
     React.Fragment,
     null,
@@ -147,6 +191,7 @@ const Slider = ({ label, value, onChange, onCommit, min = -100, max = 100, step 
     e("input", {
       type: "text",
       "aria-label": `${label} value`,
+      title,
       value: value > 0 ? `+${value}` : String(value),
       onChange: (ev: React.ChangeEvent<HTMLInputElement>) => {
         const raw = ev.target.value;
@@ -158,15 +203,19 @@ const Slider = ({ label, value, onChange, onCommit, min = -100, max = 100, step 
     }),
   );
 
+// The core Panel inside a dock panel of its own title drops its header and insets its content (px-3 py-3).
+const Panel = ({ title, children }: PanelProps) => e("div", { "data-panel": title }, children);
+
 export interface Rig {
   api: SafelightAPI;
-  develop: StoreApi<FakeDevelopState>;
+  develop: UseBoundStore<StoreApi<FakeDevelopState>>;
   /** The labels of the commits that recorded a step, oldest first. */
   commits: string[];
   captures: FloatCaptureOptions[];
   pipelines: PipelineContribution[];
   panels: PanelContribution[];
   settings: Map<string, unknown>;
+  notices: Notice[];
 }
 
 export interface RigOptions {
@@ -187,6 +236,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
   const pipelines: PipelineContribution[] = [];
   const panels: PanelContribution[] = [];
   const settings = new Map<string, unknown>();
+  const notices: Notice[] = [];
   // The core's params are opaque to the extension; this object stands in.
   const params = {
     displayTransform: o.displayTransform ?? null,
@@ -213,7 +263,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
   }));
   // The look of the last step: the photo opens on one, as the core seeds its history with it.
   let committed = lookOf(develop.getState());
-  const usePipelineStore = create<PipelineStoreState>()(() => ({ activeId: o.defaultTransform ?? BUILT_IN_TRANSFORM }));
+  const usePipelineStore = create<ActiveIdState>()(() => ({ activeId: o.defaultTransform ?? BUILT_IN_TRANSFORM }));
   const registered = (id: string): boolean => id === BUILT_IN_TRANSFORM || pipelines.some((c) => c.id === id);
   const makeScope = (): ParamScope => ({
     maskId: null,
@@ -223,20 +273,26 @@ export function fakeApi(o: RigOptions = {}): Rig {
     commit: (label) => void develop.getState().commitEdit(label),
   });
   const frame = o.frame;
-  const api: SafelightAPI = {
+  const api = fake<SafelightAPI>({
     version: 1,
     extensionId: "parametric-tonemappers",
     react: React,
     registerPipeline: (c) => void pipelines.push(c),
     registerPanel: (c) => void panels.push(c),
-    settings: {
-      get: <T,>(key: string, fallback: T): T => (settings.has(key) ? (settings.get(key) as T) : fallback),
-      set: (key, value) => void settings.set(key, value),
-    },
-    components: { Slider },
-    ui,
-    stores: { useDevelopStore: develop, usePipelineStore },
-    develop: {
+    settings: fake<SafelightAPI["settings"]>(
+      {
+        get: <T,>(key: string, fallback: T): T => (settings.has(key) ? (settings.get(key) as T) : fallback),
+        set: (key, value) => void settings.set(key, value),
+      },
+      "api.settings",
+    ),
+    components: fake<SafelightAPI["components"]>({ Panel, Slider }, "api.components"),
+    ui: uiKit(notices),
+    stores: fake<SafelightAPI["stores"]>(
+      { useDevelopStore: storeOf<DevelopState, FakeDevelopState>(develop, "develop state"), usePipelineStore },
+      "api.stores",
+    ),
+    develop: fake<SafelightAPI["develop"]>({
       // Subscribed to the bag and renewed with it, as the core's scope is, so a write re-renders the component;
       // inside a maskScope provider, the mask's scope instead.
       useParamScope: () => {
@@ -246,7 +302,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
         return mask ?? photo;
       },
       ...(frame === "missing"
-        ? {}
+        ? { captureFloatFrame: undefined }
         : {
             captureFloatFrame: async (_params: DevelopParams, opts?: FloatCaptureOptions) => {
               captures.push(opts ?? {});
@@ -254,8 +310,8 @@ export function fakeApi(o: RigOptions = {}): Rig {
               return frame ?? null;
             },
           }),
-    },
-    pipelines: {
+    }, "api.develop"),
+    pipelines: fake<SafelightAPI["pipelines"]>({
       // The pick while it is registered, else the default while it is, else the built-in.
       effectiveId: (pick) => {
         const fallback = usePipelineStore.getState().activeId;
@@ -264,9 +320,9 @@ export function fakeApi(o: RigOptions = {}): Rig {
       },
       // The declared keys of a registered transform, as the core lists them: none for an id it doesn't know.
       paramKeys: (id) => (pipelines.find((c) => c.id === id)?.params ?? []).map((u) => `${id}.${u.key}`),
-    },
-  };
-  return { api, develop, commits, captures, pipelines, panels, settings };
+    }, "api.pipelines"),
+  }, "api");
+  return { api, develop, commits, captures, pipelines, panels, settings, notices };
 }
 
 /** The Masking panel's scope over one mask's bag (src/modules/develop/mask-scope.tsx):

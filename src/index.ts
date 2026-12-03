@@ -4,7 +4,7 @@
 // (sigmoid/), both from darktable release-5.6.2, and Ansel's filmic rgb v8
 // (filmic/, from Ansel 2fadf8a366).
 // The core runs their derive functions on the main thread and binds the
-// results; their GLSL is per-pixel. The Tone mapper panel (panel/) edits the
+// results; their GLSL is per-pixel. The Parametric Tone Mappers panel (panel/) edits the
 // settings of the one the open photo renders with.
 
 import { agxTransform } from "./agx/transform";

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// The Tone mapper panel: the switch when the photo uses another transform,
+// The Parametric Tone Mappers panel: the switch when the photo uses another transform,
 // each transform's tabs, sliders writing live and committing on release, the
 // couplings, presets, the actions, and what's hidden when.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AGX_DEFAULTS, AGX_PARAMS } from "../src/agx/params";
@@ -11,8 +11,9 @@ import { AGX_ID, agxTransform } from "../src/agx/transform";
 import { filmicPower } from "../src/filmic/derive";
 import { FILMIC_DEFAULTS, FILMIC_PARAMS } from "../src/filmic/params";
 import { FILMIC_ID, filmicTransform } from "../src/filmic/transform";
-import { AUTO_NO_FRAME, AUTO_UNSUPPORTED, INACTIVE_HINT, OLDER_PROCESSING, TonePanel, resetActive } from "../src/panel/Panel";
+import { AUTO_NO_FRAME, AUTO_UNSUPPORTED, OLDER_PROCESSING, PANEL_TITLE, TonePanel, resetActive } from "../src/panel/Panel";
 import { agxPivotEv, filmicDirect } from "../src/panel/model";
+import { AGX_TABS } from "../src/panel/controls";
 import { AGX_PRESETS } from "../src/panel/presets";
 import { readParams, unqualify } from "../src/param-table";
 import { initRuntime } from "../src/runtime";
@@ -44,6 +45,18 @@ const type = (label: string, keystrokes: readonly string[]) => {
   for (const text of keystrokes) fireEvent.change(field(label), { target: { value: text } });
   fireEvent.blur(field(label));
 };
+/** The tooltip a tab's control of that label carries. */
+const agxTooltip = (label: string): string => {
+  for (const t of AGX_TABS) for (const s of t.sections) for (const c of s.controls) if ("label" in c && c.label === label && "tooltip" in c) return c.tooltip;
+  throw new Error(`no AgX control ${label}`);
+};
+/** The menu sits in the section of that heading and carries its name, with no other text of that name there. */
+const expectNoStackedLabel = (heading: string, menu: string) => {
+  const section = screen.getByRole("region", { name: heading });
+  expect(within(section).getByRole("combobox", { name: menu })).toBeTruthy();
+  const labels = within(section).queryAllByText(menu).filter((el) => el.tagName !== "H3" && el.tagName !== "OPTION");
+  expect(labels, menu).toEqual([]);
+};
 const tuneFrame = () => frameOf(2, 1, (x) => (x === 0 ? [0.0045, 0.01, 0.02] : [2.88, 1, 0.5]));
 
 afterEach(cleanup);
@@ -51,7 +64,9 @@ afterEach(cleanup);
 describe("a photo on another transform", () => {
   it("offers both transforms, each one undo step", () => {
     mount({ displayTransform: "rendering.aces" });
-    expect(screen.getByText(INACTIVE_HINT)).toBeTruthy();
+    expect(button("Use AgX (parametric)").title).toBe("Render this photo with AgX and edit its settings here");
+    expect(button("Use Filmic RGB (parametric)").title).toBe("Render this photo with Filmic RGB and edit its settings here");
+    expect(screen.queryByRole("paragraph")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use AgX (parametric)" }));
     expect(rig.develop.getState().params.displayTransform).toBe(AGX_ID);
     expect(rig.commits).toEqual(["Display transform"]);
@@ -66,45 +81,45 @@ describe("a photo on another transform", () => {
 
   it("shows no settings, and treats a pick that is no longer registered as another transform", () => {
     mount({ displayTransform: "gone.transform" });
-    expect(screen.getByText(INACTIVE_HINT)).toBeTruthy();
+    expect(button("Use AgX (parametric)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
   });
 
   it("shows the settings of the Preferences default for a photo without a pick", () => {
     mount({ displayTransform: null, defaultTransform: AGX_ID });
-    expect(screen.queryByText(INACTIVE_HINT)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use AgX (parametric)" })).toBeNull();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
   it("follows a change of the Preferences default on a photo without a pick", () => {
     mount({ displayTransform: null });
-    expect(screen.getByText(INACTIVE_HINT)).toBeTruthy();
+    expect(button("Use AgX (parametric)")).toBeTruthy();
     act(() => rig.api.stores.usePipelineStore.setState({ activeId: AGX_ID }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
   });
 
-  it("starts afresh when the photo changes transform", async () => {
+  it("starts afresh when the photo changes transform, taking its notice down", async () => {
     mount({ displayTransform: AGX_ID, frame: null });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
-    expect(screen.getByText(AUTO_NO_FRAME)).toBeTruthy();
+    expect(rig.notices).toEqual([{ message: AUTO_NO_FRAME, tone: "warning", closed: false }]);
     pick(FILMIC_ID);
-    expect(screen.queryByText(AUTO_NO_FRAME)).toBeNull();
+    expect(rig.notices[0].closed).toBe(true);
     expect(screen.getByRole("button", { name: "Scene" })).toBeTruthy();
   });
 
-  it("starts afresh when another photo opens", async () => {
+  it("starts afresh when another photo opens, taking its notice down", async () => {
     mount({ displayTransform: AGX_ID, frame: null });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
     act(() => rig.develop.setState({ photoId: "p2" }));
-    expect(screen.queryByText(AUTO_NO_FRAME)).toBeNull();
+    expect(rig.notices.map((n) => n.closed)).toEqual([true]);
   });
 
   it("couples a gesture on the next photo from that photo's values, not the last one's", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.range_white_relative_ev`]: 9 } });
-    fireEvent.change(field("White relative exposure (EV) value"), { target: { value: "8" } });
+    fireEvent.change(field("White point value"), { target: { value: "8" } });
     act(() => rig.develop.setState({ photoId: "p2", paramBag: {} }));
-    type("Black relative exposure (EV) value", ["-12"]);
+    type("Black point value", ["-12"]);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
   });
 
@@ -122,33 +137,33 @@ describe("AgX", () => {
     mount({ displayTransform: AGX_ID });
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Primaries" })).toBeTruthy();
-    fireEvent.change(slider(/^White relative exposure/), { target: { value: "8" } });
+    fireEvent.change(slider(/^White point/), { target: { value: "8" } });
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBe(8);
     expect(rig.commits).toEqual([]);
-    fireEvent.mouseUp(slider(/^White relative exposure/));
-    expect(rig.commits).toEqual(["White relative exposure"]);
+    fireEvent.mouseUp(slider(/^White point/));
+    expect(rig.commits).toEqual(["White point"]);
   });
 
   it("keeps the pivot's EV when black moves, and commits the drag once", () => {
     mount({ displayTransform: AGX_ID });
-    for (const ev of ["-12", "-13", "-14"]) fireEvent.change(slider(/^Black relative exposure/), { target: { value: ev } });
+    for (const ev of ["-12", "-13", "-14"]) fireEvent.change(slider(/^Black point/), { target: { value: ev } });
     expect(rig.commits).toEqual([]);
-    fireEvent.mouseUp(slider(/^Black relative exposure/));
+    fireEvent.mouseUp(slider(/^Black point/));
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBe(-14);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Black relative exposure"]);
+    expect(rig.commits).toEqual(["Black point"]);
   });
 
   it("holds a white typed past its hard range before keeping the pivot's EV", () => {
     mount({ displayTransform: AGX_ID });
-    type("White relative exposure (EV) value", ["2", "25"]);
+    type("White point value", ["2", "25"]);
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBe(20);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
   });
 
   it("rescales the ends as its hard max does for a scaling typed past it", () => {
     mount({ displayTransform: AGX_ID });
-    type("Dynamic range scaling (%) value", ["300"]);
+    type("Range scaling value", ["300"]);
     expect(bag()[`${AGX_ID}.dynamic_range_scaling`]).toBe(2);
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBeCloseTo(6.5 * (3 / 1.1), 9);
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBe(-20);
@@ -157,35 +172,35 @@ describe("AgX", () => {
 
   it("keeps the pivot's EV through every keystroke of a typed black, in one undo step", () => {
     mount({ displayTransform: AGX_ID });
-    type("Black relative exposure (EV) value", ["-", "-0", "-0.", "-0.5"]);
+    type("Black point value", ["-", "-0", "-0.", "-0.5"]);
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBe(-0.5);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Black relative exposure"]);
+    expect(rig.commits).toEqual(["Black point"]);
   });
 
   it("lands a drag of the dynamic range scaling where one jump to its last value would", () => {
     const tuned = { [`${AGX_ID}.range_black_relative_ev`]: -18, [`${AGX_ID}.range_white_relative_ev`]: 18 };
     mount({ displayTransform: AGX_ID, bag: tuned });
     // At 50 % both ends pass their hard range; the drag doesn't keep what that held them to.
-    for (const percent of ["50", "20"]) fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: percent } });
-    fireEvent.mouseUp(slider(/^Dynamic range scaling/));
+    for (const percent of ["50", "20"]) fireEvent.change(slider(/^Range scaling/), { target: { value: percent } });
+    fireEvent.mouseUp(slider(/^Range scaling/));
     const dragged = agxBag();
     cleanup();
     mount({ displayTransform: AGX_ID, bag: tuned });
-    fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: "20" } });
+    fireEvent.change(slider(/^Range scaling/), { target: { value: "20" } });
     expect(dragged).toEqual(agxBag());
     expect(dragged.range_black_relative_ev).toBeCloseTo(-18 * (1.2 / 1.1), 9);
   });
 
   it("starts each gesture from where the one before it left off, the pivot's included", () => {
     mount({ displayTransform: AGX_ID });
-    for (const [name, value] of [[/^White relative exposure/, "8"], [/^Pivot relative exposure/, "2"], [/^Black relative exposure/, "-12"]] as const) {
+    for (const [name, value] of [[/^White point/, "8"], [/^Pivot$/, "2"], [/^Black point/, "-12"]] as const) {
       fireEvent.change(slider(name), { target: { value } });
       fireEvent.mouseUp(slider(name));
     }
     expect(agxPivotEv(agxBag())).toBeCloseTo(2, 9);
     expect(agxBag().range_white_relative_ev).toBe(8);
-    expect(rig.commits).toEqual(["White relative exposure", "Pivot relative exposure", "Black relative exposure"]);
+    expect(rig.commits).toEqual(["White point", "Pivot", "Black point"]);
   });
 
   // A gesture that ends on its start value keeps nothing an earlier frame coupled: the bag is the start's,
@@ -194,7 +209,7 @@ describe("AgX", () => {
     it("leaves the pivot when the black is retyped to its start", () => {
       const start = { [`${AGX_ID}.range_black_relative_ev`]: -10 };
       mount({ displayTransform: AGX_ID, bag: start });
-      type("Black relative exposure (EV) value", ["-", "-1", "-10"]);
+      type("Black point value", ["-", "-1", "-10"]);
       expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
       expect(bag()).toEqual(start);
       expect(rig.commits).toEqual([]);
@@ -203,8 +218,8 @@ describe("AgX", () => {
     it("puts the ends back after a dynamic range scaling drag out and back", () => {
       const start = { [`${AGX_ID}.dynamic_range_scaling`]: 0.1 };
       mount({ displayTransform: AGX_ID, bag: start });
-      for (const percent of ["50", "10"]) fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: percent } });
-      fireEvent.mouseUp(slider(/^Dynamic range scaling/));
+      for (const percent of ["50", "10"]) fireEvent.change(slider(/^Range scaling/), { target: { value: percent } });
+      fireEvent.mouseUp(slider(/^Range scaling/));
       expect([agxBag().range_black_relative_ev, agxBag().range_white_relative_ev]).toEqual([-10, 6.5]);
       expect(bag()).toEqual(start);
       expect(rig.commits).toEqual([]);
@@ -213,7 +228,7 @@ describe("AgX", () => {
     it("leaves the pivot when a white at its hard max is typed past it again", () => {
       const start = { [`${AGX_ID}.range_white_relative_ev`]: 20, [`${AGX_ID}.curve_pivot_x`]: 10 / 30 };
       mount({ displayTransform: AGX_ID, bag: start });
-      type("White relative exposure (EV) value", ["2", "25"]);
+      type("White point value", ["2", "25"]);
       expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
       expect(bag()).toEqual(start);
       expect(rig.commits).toEqual([]);
@@ -222,40 +237,45 @@ describe("AgX", () => {
 
   it("records no undo step for a value field left without a change", () => {
     mount({ displayTransform: AGX_ID });
-    fireEvent.blur(field("White relative exposure (EV) value"));
+    fireEvent.blur(field("White point value"));
     expect(rig.commits).toEqual([]);
   });
 
   it("shows percentages of the stored ratios", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.dynamic_range_scaling`]: 0.25 } });
-    expect(Number((slider(/^Dynamic range scaling/) as HTMLInputElement).value)).toBeCloseTo(25, 9);
+    expect(Number((slider(/^Range scaling/) as HTMLInputElement).value)).toBeCloseTo(25, 9);
   });
 
-  it("rounds a converted value to the slider's step, leaving the stored one alone", () => {
+  it("snaps a converted value to the slider's step, leaving the stored one alone", () => {
     mount({ displayTransform: AGX_ID });
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
-    expect(field("Red attenuation (%) value").value).toBe("+29.46");
-    expect(field("Red rotation (°) value").value).toBe("+2.03");
+    expect(field("Red inset value").value).toBe("+29.5");
+    expect(field("Red rotation value").value).toBe("+2");
     expect(bag()[`${AGX_ID}.red_inset`]).toBeUndefined();
+  });
+
+  it("shows the pivot in EV to its 0.01 step", () => {
+    mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.curve_pivot_x`]: 0.123456 } });
+    expect(field("Pivot value").value).toBe("-7.96");
   });
 
   it("holds a typed value past the slider to the param's hard range", () => {
     mount({ displayTransform: AGX_ID });
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
-    fireEvent.change(field("Red attenuation (%) value"), { target: { value: "150" } });
+    fireEvent.change(field("Red inset value"), { target: { value: "150" } });
     expect(bag()[`${AGX_ID}.red_inset`]).toBe(0.99);
     expect(rig.commits).toEqual([]);
-    fireEvent.blur(field("Red attenuation (%) value"));
-    expect(rig.commits).toEqual(["Red attenuation"]);
+    fireEvent.blur(field("Red inset value"));
+    expect(rig.commits).toEqual(["Red inset"]);
   });
 
   it("widens a slider to a stored value past its soft range instead of pulling it back", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.range_white_relative_ev`]: 12 } });
-    const white = slider(/^White relative exposure/) as HTMLInputElement;
+    const white = slider(/^White point/) as HTMLInputElement;
     expect(Number(white.value)).toBe(12);
     expect([white.min, white.max]).toEqual(["1", "12"]);
-    expect(field("White relative exposure (EV) value").value).toBe("+12");
-    const black = slider(/^Black relative exposure/) as HTMLInputElement;
+    expect(field("White point value").value).toBe("+12");
+    const black = slider(/^Black point/) as HTMLInputElement;
     expect([black.min, black.max]).toEqual(["-20", "-1"]);
   });
 
@@ -299,9 +319,9 @@ describe("AgX", () => {
   it("resets a primaries slider to zero on a double-click, not to the shipped value", () => {
     mount({ displayTransform: AGX_ID });
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
-    fireEvent.doubleClick(slider(/^Red attenuation/));
+    fireEvent.doubleClick(slider(/^Red inset/));
     expect(bag()[`${AGX_ID}.red_inset`]).toBe(0);
-    expect(rig.commits).toEqual(["Red attenuation"]);
+    expect(rig.commits).toEqual(["Red inset"]);
   });
 
   it("resets a slider that has no reset value to the shipped one", () => {
@@ -313,7 +333,7 @@ describe("AgX", () => {
 
   it("resets the pivot to mid-grey on a double-click", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.curve_pivot_x`]: 0.8 } });
-    fireEvent.doubleClick(slider(/^Pivot relative exposure/));
+    fireEvent.doubleClick(slider(/^Pivot$/));
     expect(agxPivotEv({ ...AGX_DEFAULTS, curve_pivot_x: bag()[`${AGX_ID}.curve_pivot_x`] as number })).toBeCloseTo(0, 9);
   });
 
@@ -325,41 +345,41 @@ describe("AgX", () => {
     expect([...base.options].map((o) => o.text)).not.toContain("Export profile");
   });
 
-  it("hides curve y gamma while the pivot stays on the diagonal", () => {
+  it("hides curve gamma while the pivot stays on the diagonal", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.auto_gamma`]: true } });
     fireEvent.click(screen.getByRole("button", { name: "Show advanced curve parameters" }));
-    expect(screen.queryByRole("slider", { name: /^Curve y gamma/ })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /^Curve gamma/ })).toBeNull();
   });
 
-  it("shows curve y gamma once the pivot may leave the diagonal", () => {
+  it("shows curve gamma once the pivot may leave the diagonal", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.auto_gamma`]: false } });
     fireEvent.click(screen.getByRole("button", { name: "Show advanced curve parameters" }));
-    expect(screen.getByRole("slider", { name: /^Curve y gamma/ })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /^Curve gamma/ })).toBeTruthy();
   });
 
   it("makes the gamma follow the pivot when the diagonal is kept", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.auto_gamma`]: true } });
-    fireEvent.change(slider(/^Pivot target output/), { target: { value: "30" } });
+    fireEvent.change(slider(/^Pivot output/), { target: { value: "30" } });
     expect(bag()[`${AGX_ID}.curve_gamma`]).toBeCloseTo(Math.log2(0.3) / Math.log2(AGX_DEFAULTS.curve_pivot_x), 9);
   });
 
   it("rescales both ends with the dynamic range scaling, keeping the pivot's EV, and commits the drag once", () => {
     mount({ displayTransform: AGX_ID });
-    for (const percent of ["25", "40", "20"]) fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: percent } });
+    for (const percent of ["25", "40", "20"]) fireEvent.change(slider(/^Range scaling/), { target: { value: percent } });
     expect(rig.commits).toEqual([]);
-    fireEvent.mouseUp(slider(/^Dynamic range scaling/));
+    fireEvent.mouseUp(slider(/^Range scaling/));
     // Each step scales by (1 + new) / (1 + previous), so three steps from 10 % land where one would.
     const grown = 1.2 / 1.1;
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBeCloseTo(-10 * grown, 9);
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBeCloseTo(6.5 * grown, 9);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Dynamic range scaling"]);
+    expect(rig.commits).toEqual(["Range scaling"]);
   });
 
   it("hides the primaries' sliders when adjustments are off", () => {
     mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.disable_primaries_adjustments`]: true } });
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
-    expect(screen.queryByRole("slider", { name: /^Red attenuation/ })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /^Red inset/ })).toBeNull();
   });
 
   it("greys out Set from above, rather than hiding it, under Reverse all", () => {
@@ -407,7 +427,7 @@ describe("AgX", () => {
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
     cleanup();
     render(React.createElement(TonePanel));
-    expect(screen.getByRole("slider", { name: /^Red attenuation/ })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /^Red inset/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("slider", { name: /^Slope/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hide look" })).toBeTruthy();
@@ -446,7 +466,7 @@ describe("AgX", () => {
     fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" }));
     act(() => rig.develop.setState({ photoId: "p2" }));
     await act(async () => land(null));
-    expect(screen.queryByText(AUTO_NO_FRAME)).toBeNull();
+    expect(rig.notices).toEqual([]);
   });
 
   it("tunes when the capture lands on the same photo", async () => {
@@ -472,7 +492,7 @@ describe("AgX", () => {
   it("says there is nothing to measure when the capture fails, and writes nothing", async () => {
     mount({ displayTransform: AGX_ID, frame: "fails" });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
-    expect(screen.getByText(AUTO_NO_FRAME)).toBeTruthy();
+    expect(rig.notices).toEqual([{ message: AUTO_NO_FRAME, tone: "warning", closed: false }]);
     expect(bag()).toEqual({});
     expect(rig.commits).toEqual([]);
   });
@@ -484,11 +504,78 @@ describe("AgX", () => {
     expect(tune.title).toBe(AUTO_UNSUPPORTED);
   });
 
-  it("says when there is no frame to measure", async () => {
+  it("says in a notice when there is no frame to measure, not in the panel", async () => {
     mount({ displayTransform: AGX_ID, frame: null });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
-    expect(screen.getByText(AUTO_NO_FRAME)).toBeTruthy();
+    expect(rig.notices).toEqual([{ message: AUTO_NO_FRAME, tone: "warning", closed: false }]);
+    expect(screen.queryByText(AUTO_NO_FRAME)).toBeNull();
     expect(rig.commits).toEqual([]);
+  });
+
+  it("takes the last notice down when auto tune runs again", async () => {
+    mount({ displayTransform: AGX_ID, frame: null });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
+    expect(rig.notices.map((n) => n.closed)).toEqual([true, false]);
+  });
+
+  it("carries a slider's tooltip on the slider itself, with no wrapper, naming a unit the label leaves out", () => {
+    mount({ displayTransform: AGX_ID });
+    expect(field("White point value").title).toBe(`${agxTooltip("White point")}. Measured in EV.`);
+    expect(slider(/^White point/).parentElement?.hasAttribute("title")).toBe(false);
+    // The pivot's tooltip already says EV.
+    expect(field("Pivot value").title).toBe(agxTooltip("Pivot"));
+    expect(field("Contrast value").title).toBe(agxTooltip("Contrast"));
+  });
+
+  it("labels its sliders without units, as the core panels do, so each label fits on one line", () => {
+    mount({ displayTransform: AGX_ID });
+    const labels = () => screen.getAllByRole("slider").map((s) => s.getAttribute("aria-label") ?? "");
+    expect(labels()).toContain("White point");
+    for (const label of labels()) expect(label).not.toMatch(/[(%°]|\bEV\b/);
+    fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
+    expect(labels()).toContain("Red inset");
+    for (const label of labels()) expect(label).not.toMatch(/[(%°]|\bEV\b/);
+    expect(field("Red rotation value").title).toBe("Shift the red primary towards yellow (+) or magenta (-). Measured in degrees.");
+    expect(field("Red inset value").title).toBe("Increase to desaturate reds in highlights faster. Measured in percent.");
+  });
+
+  it("insets its content as the core panels do, inside the core Panel of its dock panel's title", () => {
+    const { container } = mount({ displayTransform: AGX_ID });
+    expect(container.firstElementChild?.getAttribute("data-panel")).toBe(PANEL_TITLE);
+    expect(within(container.firstElementChild as HTMLElement).getByRole("button", { name: "Settings" })).toBeTruthy();
+    cleanup();
+    const other = mount({ displayTransform: "rendering.aces" });
+    expect(other.container.firstElementChild?.getAttribute("data-panel")).toBe(PANEL_TITLE);
+    expect(within(other.container.firstElementChild as HTMLElement).getByRole("button", { name: "Use AgX (parametric)" })).toBeTruthy();
+  });
+
+  it("shows each mid-section menu's name above it, so filmic's two curve shapes can be told apart", () => {
+    mount({ displayTransform: FILMIC_ID });
+    fireEvent.click(screen.getByRole("button", { name: "Look" }));
+    for (const name of ["Contrast in highlights", "Contrast in shadows"]) {
+      const menu = screen.getByRole("combobox", { name });
+      expect(within(menu.parentElement as HTMLElement).getByText(name).tagName).not.toBe("OPTION");
+    }
+  });
+
+  // The section's heading names a menu that opens it; a field label would stack a second heading in the same look.
+  it("gives a menu that opens its section no label of its own, the heading naming it", () => {
+    mount({ displayTransform: AGX_ID });
+    fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
+    expectNoStackedLabel("Base primaries", "Base primaries");
+    cleanup();
+    mount({ displayTransform: FILMIC_ID });
+    fireEvent.click(screen.getByRole("button", { name: "Look" }));
+    expectNoStackedLabel("Advanced", "Colour science");
+  });
+
+  it("carries a toggle's tooltip on the toggle itself, with no wrapper", () => {
+    mount({ displayTransform: AGX_ID });
+    fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
+    const label = screen.getByRole("checkbox", { name: "Reverse all" }).closest("label");
+    expect(label?.title).toBe(agxTooltip("Reverse all"));
+    expect(label?.parentElement?.hasAttribute("title")).toBe(false);
   });
 
   it("reads the photo's Exposure", () => {
@@ -570,19 +657,19 @@ describe("filmic", () => {
 
   it("rescales both ends with the dynamic range scaling, re-derives the hardness, and commits the drag once", () => {
     mount({ displayTransform: FILMIC_ID });
-    for (const percent of ["20", "30", "10"]) fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: percent } });
+    for (const percent of ["20", "30", "10"]) fireEvent.change(slider(/^Range scaling/), { target: { value: percent } });
     expect(rig.commits).toEqual([]);
-    fireEvent.mouseUp(slider(/^Dynamic range scaling/));
+    fireEvent.mouseUp(slider(/^Range scaling/));
     const now = filmicBag();
     expect(now.black_point_source).toBeCloseTo(FILMIC_DEFAULTS.black_point_source * 1.1, 9);
     expect(now.white_point_source).toBeCloseTo(FILMIC_DEFAULTS.white_point_source * 1.1, 9);
     expect(now.output_power).toBeCloseTo(filmicPower({ ...now, auto_hardness: true }), 9);
-    expect(rig.commits).toEqual(["Dynamic range scaling"]);
+    expect(rig.commits).toEqual(["Range scaling"]);
   });
 
   it("rescales the ends as -50 % does for a scaling typed past it", () => {
     mount({ displayTransform: FILMIC_ID });
-    type("Dynamic range scaling (%) value", ["-", "-1", "-10", "-100"]);
+    type("Range scaling value", ["-", "-1", "-10", "-100"]);
     const now = filmicBag();
     expect(now.security_factor).toBe(-50);
     expect(now.black_point_source).toBeCloseTo(FILMIC_DEFAULTS.black_point_source * 0.5, 9);
@@ -591,13 +678,13 @@ describe("filmic", () => {
 
   it("couples a typed middle grey from the values before the typing, in one undo step", () => {
     mount({ displayTransform: FILMIC_ID, bag: { [`${FILMIC_ID}.custom_grey`]: true } });
-    type("Middle grey luminance (%) value", ["0", "0.", "0.5"]);
+    type("Middle grey value", ["0", "0.", "0.5"]);
     const shift = Math.log2(FILMIC_DEFAULTS.grey_point_source / 0.5);
     const now = filmicBag();
     expect(now.grey_point_source).toBe(0.5);
     expect(now.black_point_source).toBeCloseTo(FILMIC_DEFAULTS.black_point_source - shift, 9);
     expect(now.white_point_source).toBeCloseTo(FILMIC_DEFAULTS.white_point_source + shift, 9);
-    expect(rig.commits).toEqual(["Middle grey luminance"]);
+    expect(rig.commits).toEqual(["Middle grey"]);
   });
 
   // As for AgX's; auto hardness writes the hardness with every scene write, so the start stores the one it keeps.
@@ -607,8 +694,8 @@ describe("filmic", () => {
     it("puts the ends back after a dynamic range scaling drag out and back", () => {
       const start = { [`${FILMIC_ID}.security_factor`]: 0, [`${FILMIC_ID}.output_power`]: filmicPower(FILMIC_DEFAULTS) };
       mount({ displayTransform: FILMIC_ID, bag: start });
-      for (const percent of ["30", "0"]) fireEvent.change(slider(/^Dynamic range scaling/), { target: { value: percent } });
-      fireEvent.mouseUp(slider(/^Dynamic range scaling/));
+      for (const percent of ["30", "0"]) fireEvent.change(slider(/^Range scaling/), { target: { value: percent } });
+      fireEvent.mouseUp(slider(/^Range scaling/));
       expect(ends()).toEqual([FILMIC_DEFAULTS.black_point_source, FILMIC_DEFAULTS.white_point_source]);
       expect(bag()).toEqual(start);
       expect(rig.commits).toEqual([]);
@@ -621,7 +708,7 @@ describe("filmic", () => {
         [`${FILMIC_ID}.output_power`]: filmicPower(FILMIC_DEFAULTS),
       };
       mount({ displayTransform: FILMIC_ID, bag: start });
-      type("Middle grey luminance (%) value", ["1", "18", "18.", "18.4", "18.45"]);
+      type("Middle grey value", ["1", "18", "18.", "18.4", "18.45"]);
       expect(ends()).toEqual([FILMIC_DEFAULTS.black_point_source, FILMIC_DEFAULTS.white_point_source]);
       expect(bag()).toEqual(start);
       expect(rig.commits).toEqual([]);
@@ -648,9 +735,9 @@ describe("filmic", () => {
 
   it("hides the middle grey sliders until custom values are on", () => {
     mount({ displayTransform: FILMIC_ID });
-    expect(screen.queryByRole("slider", { name: /^Middle grey luminance/ })).toBeNull();
+    expect(screen.queryByRole("slider", { name: /^Middle grey/ })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Use custom middle-grey values" }));
-    expect(screen.getByRole("slider", { name: /^Middle grey luminance/ })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /^Middle grey/ })).toBeTruthy();
   });
 
   it("offers neither presets nor primaries resets", () => {
@@ -671,7 +758,7 @@ describe("filmic", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look" }));
     pick(AGX_ID);
     expect(screen.getByRole("button", { name: "Primaries" })).toBeTruthy();
-    expect(screen.getByRole("slider", { name: /^White relative exposure/ })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /^White point/ })).toBeTruthy();
     pick(FILMIC_ID);
     expect(screen.getByRole("slider", { name: /^Contrast/ })).toBeTruthy();
   });
@@ -687,13 +774,14 @@ describe("resetActive", () => {
 });
 
 describe("older processing", () => {
-  it("says the core shoulder still applies", () => {
+  it("marks the photo, saying in the tooltip that the core shoulder still applies", () => {
     mount({ displayTransform: AGX_ID, processVersion: 1 });
-    expect(screen.getByText(OLDER_PROCESSING)).toBeTruthy();
+    expect(screen.getByText("Older processing").closest("span[title]")?.getAttribute("title")).toBe(OLDER_PROCESSING);
+    expect(screen.queryByText(OLDER_PROCESSING)).toBeNull();
   });
 
-  it("says nothing on the current processing", () => {
+  it("marks nothing on the current processing", () => {
     mount({ displayTransform: AGX_ID, processVersion: 2 });
-    expect(screen.queryByText(OLDER_PROCESSING)).toBeNull();
+    expect(screen.queryByText("Older processing")).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AGX_DEFAULTS, AGX_PARAMS, type AgxParams } from "../src/agx/params";
 import { FILMIC_DEFAULTS, FILMIC_PARAMS, type FilmicParams } from "../src/filmic/params";
-import { AGX_TABS, FILMIC_TABS, type Control, type TabSpec } from "../src/panel/controls";
+import { AGX_TABS, FILMIC_TABS, SIGMOID_TABS, type Control, type TabSpec } from "../src/panel/controls";
 import type { ParamTable } from "../src/param-table";
 
 const DEG = 180 / Math.PI;
@@ -39,10 +39,41 @@ function expectSpansInsideHardRanges<P>(tabs: readonly TabSpec<P>[], table: Para
 
 const capitalised = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Labels the core Slider's narrow label column would wrap, shortened on the panel; the param table keeps upstream's. */
+const SHORT_LABELS: Readonly<Record<string, string>> = {
+  range_white_relative_ev: "White point",
+  range_black_relative_ev: "Black point",
+  dynamic_range_scaling: "Range scaling",
+  curve_pivot_y_linear_output: "Pivot output",
+  curve_shoulder_power: "Shoulder",
+  curve_toe_power: "Toe",
+  curve_gamma: "Curve gamma",
+  red_inset: "Red inset",
+  green_inset: "Green inset",
+  blue_inset: "Blue inset",
+  master_outset_ratio: "Master outset",
+  master_unrotation_ratio: "Master reverse",
+  red_outset: "Red outset",
+  green_outset: "Green outset",
+  blue_outset: "Blue outset",
+  red_unrotation: "Red reverse",
+  green_unrotation: "Green reverse",
+  blue_unrotation: "Blue reverse",
+  grey_point_source: "Middle grey",
+  security_factor: "Range scaling",
+  saturation: "Preserve hue",
+  grey_point_target: "Target grey",
+  white_point_source: "White point",
+  black_point_source: "Black point",
+  black_point_target: "Target black",
+  white_point_target: "Target white",
+};
+
 function expectUpstreamLabels<P>(tabs: readonly TabSpec<P>[], table: ParamTable): void {
   for (const c of controlsOf(tabs)) {
     if (c.kind !== "slider" && c.kind !== "toggle" && c.kind !== "select") continue;
-    expect(c.label, String(c.key)).toBe(capitalised(table[String(c.key)].label));
+    const key = String(c.key);
+    expect(c.label, key).toBe(SHORT_LABELS[key] ?? capitalised(table[key].label));
   }
 }
 
@@ -58,6 +89,82 @@ function expectCapitalisedText<P>(tabs: readonly TabSpec<P>[]): void {
   }
 }
 
+const ALL_TABS = [AGX_TABS, FILMIC_TABS, SIGMOID_TABS] as const;
+const everyControl = (): Control<unknown>[] => ALL_TABS.flatMap((tabs) => controlsOf<unknown>(tabs as readonly TabSpec<unknown>[]));
+
+// Advance widths of Afacad, the app's font, at weight 400, in units of 1/1440 em (its hmtx table).
+const AFACAD_UNITS_PER_EM = 1440;
+const AFACAD_ADVANCE: Readonly<Record<string, number>> = {
+  a: 760, b: 760, c: 630, d: 760, e: 710, f: 450, g: 760, h: 720, i: 300, j: 300, k: 630, l: 300, m: 1120,
+  n: 720, o: 740, p: 760, q: 760, r: 450, s: 510, t: 450, u: 720, v: 630, w: 1000, x: 600, y: 650, z: 530,
+  A: 800, B: 750, C: 900, D: 960, E: 630, F: 600, G: 940, H: 800, I: 390, J: 540, K: 780, L: 600, M: 1080,
+  N: 990, O: 1060, P: 720, Q: 1060, R: 780, S: 660, T: 690, U: 800, V: 750, W: 1200, X: 870, Y: 690, Z: 660,
+  " ": 300, "0": 750, "1": 750, "2": 750, "3": 750, "4": 750, "5": 750, "6": 750, "7": 750, "8": 750, "9": 750,
+  "+": 750, "-": 360, ".": 270,
+};
+/** Width of `text` in em, unkerned (kerning only narrows these strings). */
+function ems(text: string): number {
+  let units = 0;
+  for (const ch of text) {
+    const w = AFACAD_ADVANCE[ch];
+    if (w === undefined) throw new Error(`no Afacad advance for ${JSON.stringify(ch)} in ${JSON.stringify(text)}`);
+    units += w;
+  }
+  return units / AFACAD_UNITS_PER_EM;
+}
+
+// In the app, the core Slider's 11px label column wrapped "White exposure" (67.8px unkerned) and kept
+// "Green unrotate" (67.4px) on one line; a label stays under 65px, a margin for other platforms' rounding.
+const LABEL_TEXT_PX = 11;
+const LABEL_FITS_PX = 65;
+// With Larger text on, the value box's text is 13px and it cut "+0.015" (2.79 em) but kept "+0.01" (2.27 em);
+// at 11px "+0.015" fits. A value stays under 2.55 em, which holds at both sizes.
+const VALUE_FITS_EM = 2.55;
+// Filmic's middle grey and display targets need hundredths (18.45%, a black under 0.1%) across a span past
+// 10%, so their widest values are cut with Larger text on until the core value box widens with the text.
+const VALUE_FITS_11PX_ONLY = new Set(["grey_point_source", "black_point_target", "grey_point_target", "white_point_target"]);
+const VALUE_FITS_11PX_EM = 3.0;
+
+const decimals = (step: number): number => (String(step).split(".")[1] ?? "").length;
+/** The widest value the core Slider prints anywhere on a span, as it prints it: snapped to the step, + for positive. */
+function widestValue(min: number, max: number, step: number): string {
+  let widest = "";
+  const n = Math.round((max - min) / step);
+  for (let i = 0; i <= n; i++) {
+    const v = Number((min + i * step).toFixed(decimals(step)));
+    const text = v > 0 ? `+${v}` : String(v);
+    if (ems(text) > (widest ? ems(widest) : 0)) widest = text;
+  }
+  return widest;
+}
+
+describe("every panel's controls", () => {
+  it("fit each slider label on one line of the core Slider's label column, with no unit in it", () => {
+    for (const c of everyControl()) {
+      if (c.kind !== "slider" && c.kind !== "pivot" && c.kind !== "direct") continue;
+      expect(ems(c.label) * LABEL_TEXT_PX, c.label).toBeLessThanOrEqual(LABEL_FITS_PX);
+      expect(c.label, c.label).not.toMatch(/[(%°]|\bEV\b/);
+    }
+  });
+
+  it("step each slider so its value fits the core Slider's value box across its span, with Larger text on too", () => {
+    for (const c of everyControl()) {
+      if (c.kind !== "slider") continue;
+      const widest = widestValue(c.min, c.max, c.step);
+      const fits = VALUE_FITS_11PX_ONLY.has(String(c.key)) ? VALUE_FITS_11PX_EM : VALUE_FITS_EM;
+      expect(ems(widest), `${String(c.key)}: ${widest}`).toBeLessThanOrEqual(fits);
+    }
+  });
+
+  it("start every sentence of every tooltip with a capital", () => {
+    const lowerStart = /[.!?]\s+[a-z]|\n[a-z]/;
+    for (const tabs of ALL_TABS) for (const tab of tabs) expect(tab.tooltip).not.toMatch(lowerStart);
+    for (const c of everyControl()) {
+      if (c.kind !== "graph") expect(c.tooltip, c.label).not.toMatch(lowerStart);
+    }
+  });
+});
+
 describe("AgX controls", () => {
   it("show every param but curve_pivot_x once, and the pivot as EV", () => {
     const keys = keysOf(AGX_TABS);
@@ -66,9 +173,9 @@ describe("AgX controls", () => {
     expect(AGX_TABS.flatMap((t) => t.sections.flatMap((s) => s.controls)).some((c) => c.kind === "pivot")).toBe(true);
   });
 
-  it("give the pivot darktable's label and tooltip", () => {
+  it("give the pivot a short label and darktable's tooltip", () => {
     const pivot = controlsOf(AGX_TABS).find((c) => c.kind === "pivot");
-    expect(pivot).toEqual({ kind: "pivot", label: "Pivot relative exposure", tooltip: "Set the pivot's input exposure in EV relative to mid-grey" });
+    expect(pivot).toEqual({ kind: "pivot", label: "Pivot", tooltip: "Set the pivot's input exposure in EV relative to mid-grey" });
   });
 
   it("keep each slider's span inside the param's hard range, in display units", () => {
@@ -247,10 +354,10 @@ describe("filmic controls", () => {
       return c && c.kind !== "graph" ? c.tooltip : "";
     };
     expect(tip("black_point_target")).toBe("Luminance of output pure black, this should be 0% except if you want a faded look");
-    expect(tip("grey_point_target")).toBe("Middle grey value of the target display or colour space. you should never touch that unless you know what you are doing.");
+    expect(tip("grey_point_target")).toBe("Middle grey value of the target display or colour space. You should never touch that unless you know what you are doing.");
     expect(tip("white_point_target")).toBe("Luminance of output pure white, this should be 100% except if you want a faded look");
-    expect(tip("custom_grey")).toBe("Enable to input custom middle-grey values. this is not recommended in general. fix the global exposure with the Exposure slider instead. disable to use standard 18.45 % middle grey.");
-    expect(tip("version")).toContain("on the colour preservation slider");
+    expect(tip("custom_grey")).toBe("Enable to input custom middle-grey values. This is not recommended in general. Fix the global exposure with the Exposure slider instead. Disable to use standard 18.45 % middle grey.");
+    expect(tip("version")).toContain("on the Preserve hue slider");
     expect(tip("version")).not.toContain("saturation slider");
   });
 

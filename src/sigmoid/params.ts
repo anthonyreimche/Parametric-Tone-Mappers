@@ -33,7 +33,7 @@ export const SIGMOID_PARAMS = {
   contrast_skewness: { type: "float", default: 0, min: -1, max: 1, label: "skew" },
   display_white_target: { type: "float", default: 100, min: 20, max: 1600, label: "target white" },
   display_black_target: { type: "float", default: 0.0152, min: 0, max: 15, label: "target black" },
-  color_processing: { type: "int", default: 0, min: 0, max: 1, label: "color processing" },
+  color_processing: { type: "int", default: 0, min: 0, max: 1, label: "colour processing" },
   hue_preservation: { type: "float", default: 100, min: 0, max: 100, label: "preserve hue" },
   red_inset: { type: "float", default: 0, min: 0, max: 0.99, label: "red attenuation" },
   red_rotation: { type: "float", default: 0, min: -0.4, max: 0.4, label: "red rotation" },

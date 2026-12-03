@@ -219,7 +219,7 @@ function te(e, t) {
 		r[2] / n[2]
 	])), T);
 }
-function O(e) {
+function ne(e) {
 	let t = E(C), n = p(te(t, w), ee(e, t));
 	return {
 		toXyz: n,
@@ -232,7 +232,7 @@ function O(e) {
 		white: D(w)
 	};
 }
-var k = O([
+var O = ne([
 	{
 		x: .708,
 		y: .292
@@ -245,7 +245,7 @@ var k = O([
 		x: .131,
 		y: .046
 	}
-]), A = O([
+]), k = ne([
 	{
 		x: .68,
 		y: .32
@@ -258,7 +258,7 @@ var k = O([
 		x: .15,
 		y: .06
 	}
-]), ne = O([
+]), A = ne([
 	{
 		x: .64,
 		y: .33
@@ -271,7 +271,7 @@ var k = O([
 		x: .15,
 		y: .06
 	}
-]), j = O([
+]), j = ne([
 	{
 		x: .64,
 		y: .33
@@ -284,7 +284,7 @@ var k = O([
 		x: .15,
 		y: .06
 	}
-]), M = p(k.fromXyz, j.toXyz), re = g(M), N = 1e-6, ie = 2.2, ae = 1e9, oe = 34028234663852886e22, se = 1.1920928955078125e-7, P = [
+]), M = p(O.fromXyz, j.toXyz), re = g(M), N = 1e-6, ie = 2.2, ae = 1e9, oe = 34028234663852886e22, se = 1.1920928955078125e-7, P = [
 	0,
 	0,
 	0
@@ -323,7 +323,7 @@ function ue(e) {
 	};
 }
 function de(e, t) {
-	return e === 3 ? A : e === 4 ? ne : e === 5 ? j : e === 2 ? k : (t ?? 1) >= 2 ? j : k;
+	return e === 3 ? k : e === 4 ? A : e === 5 ? j : e === 2 ? O : (t ?? 1) >= 2 ? j : O;
 }
 function fe(e, t, n) {
 	let r = e.white.x, i = e.white.y, a = r + t, o = i + n, s = oe;
@@ -1475,7 +1475,7 @@ function it(e, t, n) {
 }
 function at(e, t) {
 	let n = rt(e);
-	return t === "inset" ? it(k, n.inset, n.rotation) : it(k, n.outset, n.outsetRotation);
+	return t === "inset" ? it(O, n.inset, n.rotation) : it(O, n.outset, n.outsetRotation);
 }
 function ot(e) {
 	let t = at(e, "inset"), n = at(e, "outset"), r = n && h(n);
@@ -1540,7 +1540,7 @@ function lt(e) {
 }
 //#endregion
 //#region src/filmic/spaces.ts
-var ut = M, dt = p(Le, p(Fe, k.toXyz)), ft = p(Le, p(Fe, j.toXyz)), pt = p(j.fromXyz, p(Ie, Re)), mt = b(k.toXyz, 1), ht = `const mat3 PTM_F_PIPE = ${I(ut)};
+var ut = M, dt = p(Le, p(Fe, O.toXyz)), ft = p(Le, p(Fe, j.toXyz)), pt = p(j.fromXyz, p(Ie, Re)), mt = b(O.toXyz, 1), ht = `const mat3 PTM_F_PIPE = ${I(ut)};
 const mat3 PTM_F_PIPE_TO_LMS = ${I(dt)};
 const mat3 PTM_F_EXPORT_INPUT = ${I(ft)};
 const mat3 PTM_F_EXPORT_OUTPUT = ${I(pt)};
@@ -1902,7 +1902,7 @@ var Wt = .1845, Gt = {
 		default: 0,
 		min: 0,
 		max: 1,
-		label: "color processing"
+		label: "colour processing"
 	},
 	hue_preservation: {
 		type: "float",
@@ -1995,7 +1995,7 @@ function $t(e) {
 	};
 }
 function en(e, t) {
-	return e === 1 ? k : e === 2 ? A : e === 3 ? ne : e === 4 || (t ?? 1) >= 2 ? j : k;
+	return e === 1 ? O : e === 2 ? k : e === 3 ? A : e === 4 || (t ?? 1) >= 2 ? j : O;
 }
 var tn = (e, t, n) => me([
 	F(e, t(0), n[0], 0),
@@ -2213,7 +2213,7 @@ function gn(e, t) {
 		"red",
 		"green",
 		"blue"
-	].flatMap((n) => e === "before" ? [q(`${n}_inset`, `${X(n)} attenuation`, `Increase to desaturate ${n}s in highlights faster`, 0, 99, .1, "%", K, t, 0), q(`${n}_rotation`, `${X(n)} rotation`, `Shift the ${n} primary towards ${hn[n]}`, -30, 30, .1, "°", pn, t, 0)] : [q(`${n}_outset`, `${X(n)} purity boost`, `Restore the purity of ${n}, mostly in midtones and shadows`, 0, 99, .1, "%", K, t, 0), q(`${n}_unrotation`, `${X(n)} reverse rotation`, `Reverse the colour shift in ${n}s`, -30, 30, .1, "°", pn, t, 0)]);
+	].flatMap((n) => e === "before" ? [q(`${n}_inset`, `${X(n)} inset`, `Increase to desaturate ${n}s in highlights faster`, 0, 99, .1, "%", K, t, 0), q(`${n}_rotation`, `${X(n)} rotation`, `Shift the ${n} primary towards ${hn[n]}`, -30, 30, .1, "°", pn, t, 0)] : [q(`${n}_outset`, `${X(n)} outset`, `Restore the purity of ${n}, mostly in midtones and shadows`, 0, 99, .1, "%", K, t, 0), q(`${n}_unrotation`, `${X(n)} reverse`, `Reverse the colour shift in ${n}s`, -30, 30, .1, "°", pn, t, 0)]);
 }
 var _n = [
 	1,
@@ -2235,9 +2235,9 @@ var _n = [
 		{
 			title: "Input exposure range",
 			controls: [
-				q("range_white_relative_ev", "White relative exposure", "Relative exposure above mid-grey (white point)", 1, 10, .01, "EV"),
-				q("range_black_relative_ev", "Black relative exposure", "Relative exposure below mid-grey (black point)", -20, -1, .01, "EV"),
-				q("dynamic_range_scaling", "Dynamic range scaling", "Symmetrically increase or decrease the computed dynamic range. useful to give a safety margin to extreme luminances.", -50, 50, .1, "%", K),
+				q("range_white_relative_ev", "White point", "Relative exposure above mid-grey (white point)", 1, 10, .01, "EV"),
+				q("range_black_relative_ev", "Black point", "Relative exposure below mid-grey (black point)", -20, -1, .01, "EV"),
+				q("dynamic_range_scaling", "Range scaling", "Symmetrically increase or decrease the computed dynamic range. Useful to give a safety margin to extreme luminances.", -50, 50, .1, "%", K),
 				{
 					kind: "action",
 					id: "agxAutoTune",
@@ -2257,13 +2257,13 @@ var _n = [
 			controls: [
 				{
 					kind: "pivot",
-					label: "Pivot relative exposure",
+					label: "Pivot",
 					tooltip: "Set the pivot's input exposure in EV relative to mid-grey"
 				},
-				q("curve_pivot_y_linear_output", "Pivot target output", "Darken or brighten the pivot (linear output power)", 0, 100, .1, "%", K),
+				q("curve_pivot_y_linear_output", "Pivot output", "Darken or brighten the pivot (linear output power)", 0, 100, .1, "%", K),
 				q("curve_contrast_around_pivot", "Contrast", "Slope of the linear section around the pivot", .1, 5, .01),
-				q("curve_shoulder_power", "Shoulder power", "Contrast in highlights\nhigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white", 1, 5, .01),
-				q("curve_toe_power", "Toe power", "Contrast in shadows\nhigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black", 1, 5, .01)
+				q("curve_shoulder_power", "Shoulder", "Contrast in highlights\nHigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white", 1, 5, .01),
+				q("curve_toe_power", "Toe", "Contrast in shadows\nHigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black", 1, 5, .01)
 			]
 		},
 		{
@@ -2275,9 +2275,9 @@ var _n = [
 			title: "Advanced curve parameters",
 			collapsed: !0,
 			controls: [
-				q("curve_linear_ratio_above_pivot", "Shoulder start", "Length to keep curve linear above the pivot. may clip highlights", 0, 100, .1, "%", K),
+				q("curve_linear_ratio_above_pivot", "Shoulder start", "Length to keep curve linear above the pivot. May clip highlights", 0, 100, .1, "%", K),
 				q("curve_target_display_white_ratio", "Target white", "Max linear output power", 50, 100, .1, "%", K),
-				q("curve_linear_ratio_below_pivot", "Toe start", "Length to keep curve linear below the pivot. may crush shadows", 0, 100, .1, "%", K),
+				q("curve_linear_ratio_below_pivot", "Toe start", "Length to keep curve linear below the pivot. May crush shadows", 0, 100, .1, "%", K),
 				q("curve_target_display_black_ratio", "Target black", "Raise for a faded look", 0, 2.5, .01, "%", K),
 				{
 					kind: "toggle",
@@ -2285,7 +2285,7 @@ var _n = [
 					label: "Keep the pivot on the diagonal",
 					tooltip: "Adjusts the gamma automatically, trying to make sure the curve always remains S-shaped (given that contrast is high enough), so toe and shoulder controls remain effective."
 				},
-				q("curve_gamma", "Curve y gamma", "Shifts the representation (but not the output power) of the pivot along the y axis of the curve. immediate contrast around the pivot is not affected, but shadows and highlights are; you may have to counteract it with the contrast slider or with toe / shoulder controls.", 1, 5, .01, "", 1, (e) => !e.auto_gamma)
+				q("curve_gamma", "Curve gamma", "Shifts the representation (but not the output power) of the pivot along the y axis of the curve. Immediate contrast around the pivot is not affected, but shadows and highlights are; you may have to counteract it with the contrast slider or with toe / shoulder controls.", 1, 5, .01, "", 1, (e) => !e.auto_gamma)
 			]
 		},
 		{
@@ -2295,7 +2295,7 @@ var _n = [
 				q("look_slope", "Slope", "Decrease or increase contrast and brightness", 0, 2, .01),
 				q("look_lift", "Lift", "Deepen or lift shadows", -.5, .5, .01),
 				q("look_brightness", "Brightness", "Increase or decrease brightness", 0, 2, .01),
-				q("look_saturation", "Saturation", "Decrease or increase saturation", 0, 200, .1, "%", K),
+				q("look_saturation", "Saturation", "Decrease or increase saturation", 0, 200, 1, "%", K),
 				q("look_original_hue_mix_ratio", "Preserve hue", "Increase to bring hues closer to the original", 0, 100, .1, "%", K)
 			]
 		}
@@ -2306,7 +2306,7 @@ var _n = [
 	tooltip: "Colour primaries adjustments",
 	sections: [
 		{
-			title: "Base",
+			title: "Base primaries",
 			controls: [{
 				kind: "select",
 				key: "base_primaries",
@@ -2317,7 +2317,7 @@ var _n = [
 				kind: "toggle",
 				key: "disable_primaries_adjustments",
 				label: "Disable adjustments",
-				tooltip: "Disable purity adjustments and rotations, only applying the curve. note that those adjustments are at the heart of AgX, without them the results are almost always going to be worse, especially with bright, saturated lights (e.g. LEDs). mainly intended to be used for experimenting."
+				tooltip: "Disable purity adjustments and rotations, only applying the curve. Note that those adjustments are at the heart of AgX, without them the results are almost always going to be worse, especially with bright, saturated lights (e.g. LEDs). Mainly intended to be used for experimenting."
 			}]
 		},
 		{
@@ -2333,7 +2333,7 @@ var _n = [
 					kind: "toggle",
 					key: "completely_reverse_primaries",
 					label: "Reverse all",
-					tooltip: "Completely restore purity, undo all rotations, and hide the controls below. uncheck to restore the previous state."
+					tooltip: "Completely restore purity, undo all rotations, and hide the controls below. Uncheck to restore the previous state."
 				},
 				{
 					kind: "action",
@@ -2342,8 +2342,8 @@ var _n = [
 					tooltip: "Set parameters to completely reverse primaries modifications, but allow subsequent editing",
 					enabled: xn
 				},
-				q("master_outset_ratio", "Master purity boost", "Overall purity boost", 0, 200, .1, "%", K, xn, 1),
-				q("master_unrotation_ratio", "Master rotation reversal", "Overall unrotation ratio", 0, 200, .1, "%", K, xn, 1),
+				q("master_outset_ratio", "Master outset", "Overall purity boost", 0, 200, 1, "%", K, xn, 1),
+				q("master_unrotation_ratio", "Master reverse", "Overall unrotation ratio", 0, 200, 1, "%", K, xn, 1),
 				...gn("after", xn)
 			]
 		}
@@ -2356,15 +2356,15 @@ var _n = [
 		sections: [{
 			title: "Scene",
 			controls: [
-				J("grey_point_source", "Middle grey luminance", "Adjust to match the average luminance of the image's subject. the value entered here will then be remapped to 18.45%. decrease the value to increase the overall brightness.", .1, 36, .01, "%", 1, Cn),
-				J("white_point_source", "White relative exposure", "Number of stops between middle grey and pure white. this is a reading a lightmeter would give you on the scene. adjust so highlights clipping is avoided", 2, 8, .01, "EV"),
-				J("black_point_source", "Black relative exposure", "Number of stops between middle grey and pure black. this is a reading a lightmeter would give you on the scene. increase to get more contrast. decrease to recover more details in low-lights.", -14, -3, .01, "EV"),
-				J("security_factor", "Dynamic range scaling", "Symmetrically enlarge or shrink the computed dynamic range. useful to give a safety margin to extreme luminances.", -50, 50, .1, "%"),
+				J("grey_point_source", "Middle grey", "Adjust to match the average luminance of the image's subject. The value entered here will then be remapped to 18.45%. Decrease the value to increase the overall brightness.", .1, 36, .01, "%", 1, Cn),
+				J("white_point_source", "White point", "Number of stops between middle grey and pure white. This is a reading a lightmeter would give you on the scene. Adjust so highlights clipping is avoided", 2, 8, .01, "EV"),
+				J("black_point_source", "Black point", "Number of stops between middle grey and pure black. This is a reading a lightmeter would give you on the scene. Increase to get more contrast. Decrease to recover more details in low-lights.", -14, -3, .01, "EV"),
+				J("security_factor", "Range scaling", "Symmetrically enlarge or shrink the computed dynamic range. Useful to give a safety margin to extreme luminances.", -50, 50, .1, "%"),
 				{
 					kind: "action",
 					id: "filmicAutoTune",
 					label: "Auto tune levels",
-					tooltip: "Try to optimize the settings with some statistical assumptions. this will fit the luminance range inside the histogram bounds. works better for landscapes and evenly-lit pictures but fails for high-keys, low-keys and high-ISO pictures. this is not an artificial intelligence, but a simple guess. ensure you understand its assumptions before using it."
+					tooltip: "Try to optimize the settings with some statistical assumptions. This will fit the luminance range inside the histogram bounds. Works better for landscapes and evenly-lit pictures but fails for high-keys, low-keys and high-ISO pictures. This is not an artificial intelligence, but a simple guess. Ensure you understand its assumptions before using it."
 				}
 			]
 		}, {
@@ -2373,7 +2373,7 @@ var _n = [
 				kind: "toggle",
 				key: "custom_grey",
 				label: "Use custom middle-grey values",
-				tooltip: "Enable to input custom middle-grey values. this is not recommended in general. fix the global exposure with the Exposure slider instead. disable to use standard 18.45 % middle grey."
+				tooltip: "Enable to input custom middle-grey values. This is not recommended in general. Fix the global exposure with the Exposure slider instead. Disable to use standard 18.45 % middle grey."
 			}]
 		}]
 	},
@@ -2385,8 +2385,8 @@ var _n = [
 			{
 				title: "Tone mapping",
 				controls: [
-					J("contrast", "Contrast", "Slope of the linear part of the curve affects mostly the mid-tones", .5, 3, .001),
-					J("output_power", "Hardness", "Equivalent to paper grade in analog. increase to make highlights brighter and less compressed. decrease to mute highlights.", 1, 10, .01, "", 1, (e) => !e.auto_hardness),
+					J("contrast", "Contrast", "Slope of the linear part of the curve affects mostly the mid-tones", .5, 3, .01),
+					J("output_power", "Hardness", "Equivalent to paper grade in analogue. Increase to make highlights brighter and less compressed. Decrease to mute highlights.", 1, 10, .01, "", 1, (e) => !e.auto_hardness),
 					{
 						kind: "direct",
 						side: "shoulder",
@@ -2409,14 +2409,14 @@ var _n = [
 						kind: "select",
 						key: "highlights",
 						label: "Contrast in highlights",
-						tooltip: "Shape of the highlights roll-off of the curve. perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. hard/soft/safe are the legacy polynomial/rational segments; hard compresses highlights more, soft less.",
+						tooltip: "Shape of the highlights roll-off of the curve. Perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. Hard/soft/safe are the legacy polynomial/rational segments; hard compresses highlights more, soft less.",
 						options: vn
 					},
 					{
 						kind: "select",
 						key: "shadows",
 						label: "Contrast in shadows",
-						tooltip: "Shape of the shadows roll-off of the curve. perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. hard/soft/safe are the legacy polynomial/rational segments; hard compresses shadows more, soft less.",
+						tooltip: "Shape of the shadows roll-off of the curve. Perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. Hard/soft/safe are the legacy polynomial/rational segments; hard compresses shadows more, soft less.",
 						options: vn
 					},
 					{ kind: "graph" }
@@ -2424,7 +2424,7 @@ var _n = [
 			},
 			{
 				title: "Colour mapping",
-				controls: [J("saturation", "Colour preservation", "How much of the per-channel hue drift to keep. saturation is not affected: valid diffuse colours (skin tones, product colours) keep their saturation and strongly compressed colours bleach, at any setting. -100% is pure AgX: full hue drift (the 'film' look). 0% (default) removes half the hue drift. +100% restores the original hues exactly.", -100, 100, .1, "%")]
+				controls: [J("saturation", "Preserve hue", "How much of the per-channel hue drift to keep. Saturation is not affected: valid diffuse colours (skin tones, product colours) keep their saturation and strongly compressed colours bleach, at any setting. -100% is pure AgX: full hue drift (the 'film' look). 0% (default) removes half the hue drift. +100% restores the original hues exactly.", -100, 100, .1, "%")]
 			},
 			{
 				title: "Advanced",
@@ -2432,13 +2432,13 @@ var _n = [
 					kind: "select",
 					key: "version",
 					label: "Colour science",
-					tooltip: "V8 tone maps each RGB channel separately in an inset rendering space: highlights bleach toward white and hues drift as tonal compression increases, with a parametric hue recovery on the colour preservation slider.",
+					tooltip: "V8 tone maps each RGB channel separately in an inset rendering space: highlights bleach toward white and hues drift as tonal compression increases, with a parametric hue recovery on the Preserve hue slider.",
 					options: yn
 				}, {
 					kind: "toggle",
 					key: "auto_hardness",
 					label: "Auto adjust hardness",
-					tooltip: "Enable to auto-set the look hardness depending on the scene white and black points. this keeps the middle grey on the identity line and improves fast tuning. disable if you want a manual control."
+					tooltip: "Enable to auto-set the look hardness depending on the scene white and black points. This keeps the middle grey on the identity line and improves fast tuning. Disable if you want a manual control."
 				}]
 			}
 		]
@@ -2450,9 +2450,9 @@ var _n = [
 		sections: [{
 			title: "Display",
 			controls: [
-				J("black_point_target", "Target black luminance", "Luminance of output pure black, this should be 0% except if you want a faded look", 0, 20, 1e-4, "%"),
-				J("grey_point_target", "Target middle grey", "Middle grey value of the target display or colour space. you should never touch that unless you know what you are doing.", 1, 50, .01, "%", 1, Cn),
-				J("white_point_target", "Target white luminance", "Luminance of output pure white, this should be 100% except if you want a faded look", 0, 100, .01, "%")
+				J("black_point_target", "Target black", "Luminance of output pure black, this should be 0% except if you want a faded look", 0, 20, .01, "%"),
+				J("grey_point_target", "Target grey", "Middle grey value of the target display or colour space. You should never touch that unless you know what you are doing.", 1, 50, .01, "%", 1, Cn),
+				J("white_point_target", "Target white", "Luminance of output pure white, this should be 100% except if you want a faded look", 0, 100, .01, "%")
 			]
 		}]
 	}
@@ -2460,17 +2460,17 @@ var _n = [
 	"red",
 	"green",
 	"blue"
-].flatMap((e) => [Y(`${e}_inset`, `${X(e)} attenuation`, `Attenuate the purity of the ${e} primary`, 0, 50, .1, "%", K), Y(`${e}_rotation`, `${X(e)} rotation`, `Rotate the ${e} primary`, -22.9, 22.9, .1, "°", pn)]), Dn = [{
+].flatMap((e) => [Y(`${e}_inset`, `${X(e)} inset`, `Attenuate the purity of the ${e} primary`, 0, 50, .1, "%", K), Y(`${e}_rotation`, `${X(e)} rotation`, `Rotate the ${e} primary`, -22.9, 22.9, .1, "°", pn)]), Dn = [{
 	value: "settings",
 	label: "Settings",
 	tooltip: "The curve, the colour processing and the display targets",
 	sections: [
 		{
 			title: "Curve",
-			controls: [Y("middle_grey_contrast", "Contrast", "Compression of the applied curve implicitly defines the supported input dynamic range", .7, 3, .001), Y("contrast_skewness", "Skew", "Shift the compression towards shadows or highlights. negative values increase contrast in shadows. positive values increase contrast in highlights. the opposite end will see a reduction in contrast.", -1, 1, .01)]
+			controls: [Y("middle_grey_contrast", "Contrast", "Compression of the applied curve implicitly defines the supported input dynamic range", .7, 3, .01), Y("contrast_skewness", "Skew", "Shift the compression towards shadows or highlights. Negative values increase contrast in shadows. Positive values increase contrast in highlights. The opposite end will see a reduction in contrast.", -1, 1, .01)]
 		},
 		{
-			title: "Colour",
+			title: "Colour processing",
 			controls: [{
 				kind: "select",
 				key: "color_processing",
@@ -2487,7 +2487,7 @@ var _n = [
 		{
 			title: "Display luminance",
 			collapsed: !0,
-			controls: [Y("display_black_target", "Target black", "The black luminance of the target display or print. can be used creatively for a faded look.", 0, 1, 1e-4, "%"), Y("display_white_target", "Target white", "The white luminance of the target display or print. can be used creatively for a faded look or blowing out whites earlier.", 50, 100, .1, "%")]
+			controls: [Y("display_black_target", "Target black", "The black luminance of the target display or print. Can be used creatively for a faded look.", 0, 1, .01, "%"), Y("display_white_target", "Target white", "The white luminance of the target display or print. Can be used creatively for a faded look or blowing out whites earlier.", 50, 100, .1, "%")]
 		}
 	]
 }, {
@@ -2802,23 +2802,31 @@ var Q = (e) => e * Math.PI / 180, Vn = {
 		name: "smooth",
 		params: $n
 	}
-], tr = "Tone mapper", nr = "This photo uses another display transform. Pick one of these to edit its settings here.", rr = "This photo uses the older processing, so Safelight's own highlight shoulder still runs before the transform. Use Update processing in Develop's status bar to give the transform the full range.", ir = "Auto tune needs a Safelight build that can measure the scene before the display transform.", ar = "Nothing to measure: no photo is rendered yet, or this GPU has no float render targets.", or = (e) => (String(e).split(".")[1] ?? "").length, sr = (e, t) => Number(e.toFixed(or(t) + 1));
-function cr({ label: e, tooltip: t, value: n, min: r, max: i, ...a }) {
-	let o = H(), s = sr(n, a.step);
-	return U("div", {
-		key: e,
-		title: t
-	}, U(o.components.Slider, {
-		label: e,
-		value: s,
-		min: Math.min(r, s),
-		max: Math.max(i, s),
-		...a
-	}));
+], tr = "Parametric Tone Mappers", nr = "This photo uses the older processing, so Safelight's own highlight shoulder still runs before the transform. Use Update processing in Develop's status bar to give the transform the full range.", rr = "Auto tune needs a Safelight build that can measure the scene before the display transform.", ir = "Nothing to measure: no photo is rendered yet, or this GPU has no float render targets.", ar = (e) => (String(e).split(".")[1] ?? "").length, or = (e, t) => Number((Math.round(e / t) * t).toFixed(ar(t))), sr = {
+	"": "",
+	EV: "EV",
+	"%": "percent",
+	"°": "degrees"
+};
+function cr(e, t) {
+	return !t || e.includes(t) ? e : `${e}${/[.!?]$/.test(e) ? "" : "."} Measured in ${sr[t]}.`;
 }
-var lr = (e, t, n) => e.kind === "pivot" ? cr({
-	label: `${e.label} (EV)`,
+function lr({ label: e, tooltip: t, unit: n, value: r, min: i, max: a, ...o }) {
+	let s = H(), c = or(r, o.step), l = cr(t, n);
+	return U(s.components.Slider, {
+		key: e,
+		label: e,
+		title: l,
+		value: c,
+		min: Math.min(i, c),
+		max: Math.max(a, c),
+		...o
+	});
+}
+var ur = (e, t, n) => e.kind === "pivot" ? lr({
+	label: e.label,
 	tooltip: e.tooltip,
+	unit: "EV",
 	value: xt(t),
 	min: t.range_black_relative_ev,
 	max: t.range_white_relative_ev,
@@ -2832,9 +2840,10 @@ var lr = (e, t, n) => e.kind === "pivot" ? cr({
 		}, e) });
 	},
 	onCommit: () => n.commit(e.label)
-}) : null, ur = (e, t, n) => e.kind === "direct" ? cr({
-	label: `${e.label} (%)`,
+}) : null, dr = (e, t, n) => e.kind === "direct" ? lr({
+	label: e.label,
 	tooltip: e.tooltip,
+	unit: "%",
 	value: Ot(t)[e.side],
 	min: e.min,
 	max: e.max,
@@ -2845,14 +2854,14 @@ var lr = (e, t, n) => e.kind === "pivot" ? cr({
 		n.write(e.side === "toe" ? kt(r, t, i.shoulder) : kt(r, i.toe, t));
 	},
 	onCommit: () => n.commit(e.label)
-}) : null, dr = {
+}) : null, fr = {
 	id: Me,
 	name: "AgX",
 	table: L,
 	tabs: Sn,
 	edit: Ct,
 	graph: Pn,
-	special: lr,
+	special: ur,
 	actions: {
 		agxAutoTune: {
 			label: "AgX auto tune levels",
@@ -2875,21 +2884,21 @@ var lr = (e, t, n) => e.kind === "pivot" ? cr({
 		tab: "primaries",
 		sets: $
 	}
-}, fr = {
+}, pr = {
 	id: _t,
 	name: "Filmic",
 	table: R,
 	tabs: wn,
 	edit: Mt,
 	graph: Fn,
-	special: ur,
+	special: dr,
 	actions: { filmicAutoTune: {
 		label: "Filmic auto tune levels",
 		scene: !0,
 		raw: !0,
 		run: zt
 	} }
-}, pr = {
+}, mr = {
 	id: un,
 	name: "Sigmoid",
 	table: Gt,
@@ -2900,56 +2909,70 @@ var lr = (e, t, n) => e.kind === "pivot" ? cr({
 	actions: {},
 	presets: er
 };
-function mr(e) {
+function hr(e) {
 	let t = H().stores.useDevelopStore.getState();
 	t.setParam("displayTransform", e), t.commitEdit("Display transform");
 }
-function hr(e) {
+function gr(e) {
 	let t = H().stores.useDevelopStore.getState();
 	t.setDynParams(o(e.id, r(e.table))), t.commitEdit(`${e.name} reset`);
 }
-function gr() {
-	let e = H(), t = e.pipelines.effectiveId(e.stores.useDevelopStore.getState().params.displayTransform);
-	t === "parametric-tonemappers.agx" ? hr(dr) : t === "parametric-tonemappers.filmic" ? hr(fr) : t === "parametric-tonemappers.sigmoid" && hr(pr);
-}
 function _r() {
+	let e = H(), t = e.pipelines.effectiveId(e.stores.useDevelopStore.getState().params.displayTransform);
+	t === "parametric-tonemappers.agx" ? gr(fr) : t === "parametric-tonemappers.filmic" ? gr(pr) : t === "parametric-tonemappers.sigmoid" && gr(mr);
+}
+var vr = (e) => `Render this photo with ${e} and edit its settings here`;
+function yr() {
 	let e = H().ui;
-	return U(e.Stack, { gap: 8 }, U("p", { style: {
-		margin: 0,
-		color: e.tokens.textSecondary,
-		fontSize: 11
-	} }, nr), U(e.Row, {
+	return U(e.Row, {
 		gap: 6,
 		wrap: !0
-	}, U(e.Button, { onClick: () => mr(Me) }, "Use AgX (parametric)"), U(e.Button, { onClick: () => mr(_t) }, "Use Filmic RGB (parametric)"), U(e.Button, { onClick: () => mr(un) }, "Use Sigmoid (parametric)")));
+	}, U(e.Button, {
+		title: vr("AgX"),
+		onClick: () => hr(Me)
+	}, "Use AgX (parametric)"), U(e.Button, {
+		title: vr("Filmic RGB"),
+		onClick: () => hr(_t)
+	}, "Use Filmic RGB (parametric)"), U(e.Button, {
+		title: vr("Sigmoid"),
+		onClick: () => hr(un)
+	}, "Use Sigmoid (parametric)"));
 }
-function vr() {
+function br() {
+	return U(H().components.Panel, {
+		title: tr,
+		children: U(xr, null)
+	});
+}
+function xr() {
 	let e = H(), { useDevelopStore: t, usePipelineStore: n } = e.stores, r = t((e) => e.params.displayTransform), i = t((e) => e.params.processVersion), a = t((e) => e.photoId);
 	n((e) => e.activeId);
 	let o = e.pipelines.effectiveId(r), s = `${o}:${a}`;
-	return o === "parametric-tonemappers.agx" ? U(yr, {
-		key: s,
-		ui: dr,
-		processVersion: i
-	}) : o === "parametric-tonemappers.filmic" ? U(yr, {
+	return o === "parametric-tonemappers.agx" ? U(Sr, {
 		key: s,
 		ui: fr,
 		processVersion: i
-	}) : o === "parametric-tonemappers.sigmoid" ? U(yr, {
+	}) : o === "parametric-tonemappers.filmic" ? U(Sr, {
 		key: s,
 		ui: pr,
 		processVersion: i
-	}) : U(_r, null);
+	}) : o === "parametric-tonemappers.sigmoid" ? U(Sr, {
+		key: s,
+		ui: mr,
+		processVersion: i
+	}) : U(yr, null);
 }
-function yr({ ui: e, processVersion: t }) {
-	let i = H(), { useRef: c, useState: l } = i.react, u = i.ui, d = i.stores.useDevelopStore, f = i.develop.useParamScope(), p = `${e.id}.tab`, [m, h] = l(() => i.settings.get(p, e.tabs[0].value)), [g, _] = l(null), [, v] = l(0), y = c(null), b = () => n(e.table, s(e.id, f.getParams())), x = b(), S = r(e.table), C = (t, n, r) => {
+function Sr({ ui: e, processVersion: t }) {
+	let i = H(), { useEffect: c, useRef: l, useState: u } = i.react, d = i.ui, f = i.stores.useDevelopStore, p = i.develop.useParamScope(), m = `${e.id}.tab`, [h, g] = u(() => i.settings.get(m, e.tabs[0].value)), _ = l(null);
+	c(() => () => _.current?.close(), []);
+	let [, v] = u(0), y = l(null), b = () => n(e.table, s(e.id, p.getParams())), x = b(), S = r(e.table), C = (t, n, r) => {
 		let i = a(e.table, n);
 		return o(e.id, a(e.table, r ? i : e.edit(t, i)));
 	}, w = (e, t, n = !1) => {
-		f.setParams(C(b(), e, n)), f.commit(t);
+		p.setParams(C(b(), e, n)), p.commit(t);
 	}, T = () => y.current ??= {
 		from: b(),
-		stored: f.getParams(),
+		stored: p.getParams(),
 		keys: /* @__PURE__ */ new Set()
 	}, E = {
 		from: () => T().from,
@@ -2958,29 +2981,36 @@ function yr({ ui: e, processVersion: t }) {
 			for (let e of Object.keys(i)) r.add(e);
 			let a = {};
 			for (let e of r) a[e] = e in i ? i[e] : n[e];
-			f.setParams(a);
+			p.setParams(a);
 		},
 		commit: (e) => {
-			y.current = null, f.commit(e);
+			y.current = null, p.commit(e);
 		}
 	}, D = (e, t) => ({ [e]: t }), ee = async (t) => {
 		let n = e.actions[t];
 		if (!n) return;
-		if (_(null), !n.scene) return w(n.run(b(), d.getState().params.exposure), n.label, n.raw);
-		let r = d.getState().photoId, a;
+		if (_.current?.close(), _.current = null, !n.scene) return w(n.run(b(), f.getState().params.exposure), n.label, n.raw);
+		let r = f.getState().photoId, a;
 		try {
 			a = await Vt(i);
 		} catch {
 			a = "no frame";
 		}
-		let o = d.getState();
-		o.photoId === r && i.pipelines.effectiveId(o.params.displayTransform) === e.id && (a === "unsupported" ? _(ir) : a === "no frame" ? _(ar) : w(n.run(b(), a), n.label, n.raw));
+		let o = f.getState();
+		o.photoId === r && i.pipelines.effectiveId(o.params.displayTransform) === e.id && (a === "unsupported" ? _.current = d.notify({
+			message: rr,
+			tone: "warning"
+		}) : a === "no frame" ? _.current = d.notify({
+			message: ir,
+			tone: "warning"
+		}) : w(n.run(b(), a), n.label, n.raw));
 	}, te = (t, n) => {
 		if ("when" in t && t.when && !t.when(x)) return null;
 		switch (t.kind) {
-			case "slider": return cr({
-				label: t.unit ? `${t.label} (${t.unit})` : t.label,
+			case "slider": return lr({
+				label: t.label,
 				tooltip: t.tooltip,
+				unit: t.unit,
 				value: x[t.key] * t.scale,
 				min: t.min,
 				max: t.max,
@@ -2989,35 +3019,37 @@ function yr({ ui: e, processVersion: t }) {
 				onChange: (e) => E.write(D(t.key, e / t.scale)),
 				onCommit: () => E.commit(t.label)
 			});
-			case "toggle": return U("div", {
+			case "toggle": return U(d.Toggle, {
 				key: t.key,
-				title: t.tooltip
-			}, U(u.Toggle, {
 				checked: x[t.key],
 				label: t.label,
+				title: t.tooltip,
 				onChange: (e) => w(D(t.key, e), t.label)
-			}));
+			});
 			case "select": {
-				let e = x[t.key], n = t.options.some(([t]) => t === e) ? e : t.options[1][0];
-				return U(u.Select, {
+				let e = x[t.key], r = t.options.some(([t]) => t === e) ? e : t.options[1][0], i = U(d.Select, {
 					key: t.key,
 					ariaLabel: t.label,
 					title: t.tooltip,
-					value: String(n),
+					value: String(r),
 					options: t.options.map(([e, t]) => ({
 						value: String(e),
 						label: t
 					})),
 					onChange: (e) => w(D(t.key, Number(e)), t.label)
 				});
+				return n === 0 ? i : U(d.Field, {
+					key: t.key,
+					label: t.label
+				}, i);
 			}
 			case "action": {
 				let n = e.actions[t.id]?.scene === !0 && !i.develop.captureFloatFrame, r = t.enabled !== void 0 && !t.enabled(x);
-				return U(u.Button, {
+				return U(d.Button, {
 					key: t.id,
 					size: "sm",
 					disabled: n || r,
-					title: n ? ir : t.tooltip,
+					title: n ? rr : t.tooltip,
 					onClick: () => void ee(t.id)
 				}, t.label);
 			}
@@ -3027,9 +3059,9 @@ function yr({ ui: e, processVersion: t }) {
 			});
 			default: return e.special(t, x, E);
 		}
-	}, O = (t) => {
+	}, ne = (t) => {
 		if (t.when && !t.when(x)) return null;
-		let n = `${e.id}.open.${t.title}`, r = !t.collapsed || i.settings.get(n, !1), a = t.title.toLowerCase().replace(/^show /, ""), o = t.collapsed ? U(u.Button, {
+		let n = `${e.id}.open.${t.title}`, r = !t.collapsed || i.settings.get(n, !1), a = t.title.toLowerCase().replace(/^show /, ""), o = t.collapsed ? U(d.Button, {
 			variant: "ghost",
 			size: "sm",
 			"aria-label": `${r ? "Hide" : "Show"} ${a}`,
@@ -3037,12 +3069,12 @@ function yr({ ui: e, processVersion: t }) {
 				i.settings.set(n, !r), v((e) => e + 1);
 			}
 		}, r ? "Hide" : "Show") : void 0;
-		return U(u.Section, {
+		return U(d.Section, {
 			key: t.title,
 			title: t.title,
 			right: o
-		}, r ? U(u.Stack, { gap: 6 }, ...t.controls.map(te)) : null);
-	}, k = (e, t, n) => U(u.Select, {
+		}, r ? U(d.Stack, { gap: 2 }, ...t.controls.map(te)) : null);
+	}, O = (e, t, n) => U(d.Select, {
 		key: e,
 		ariaLabel: e,
 		placeholder: e,
@@ -3052,40 +3084,35 @@ function yr({ ui: e, processVersion: t }) {
 			label: e
 		})),
 		onChange: n
-	}), A = e.tabs.filter((e) => !e.when || e.when(x)), ne = A.find((e) => e.value === m) ?? A[0], { presets: j, resets: M } = e;
-	return U(u.Stack, { gap: 10 }, (t ?? 1) < 2 ? U("p", { style: {
-		margin: 0,
-		color: u.tokens.textMuted,
-		fontSize: 11
-	} }, rr) : null, j ? k("Preset", j.map((e) => e.name), (t) => {
+	}), k = e.tabs.filter((e) => !e.when || e.when(x)), A = k.find((e) => e.value === h) ?? k[0], { presets: j, resets: M } = e;
+	return U(d.Stack, { gap: 10 }, (t ?? 1) < 2 ? U("span", {
+		title: nr,
+		style: { alignSelf: "flex-start" }
+	}, U(d.Badge, null, "Older processing")) : null, j ? O("Preset", j.map((e) => e.name), (t) => {
 		let n = j.find((e) => e.name === t);
 		n && w(n.params, `${e.name} preset: ${t}`, !0);
-	}) : null, U(u.SegmentedControl, {
-		value: ne.value,
-		options: A.map((e) => ({
+	}) : null, k.length > 1 ? U(d.SegmentedControl, {
+		value: A.value,
+		options: k.map((e) => ({
 			value: e.value,
 			label: e.label,
 			title: e.tooltip
 		})),
 		onChange: (e) => {
-			i.settings.set(p, e), h(e);
+			i.settings.set(m, e), g(e);
 		}
-	}), M && ne.value === M.tab ? k("Reset primaries", Object.keys(M.sets), (t) => {
+	}) : null, M && A.value === M.tab ? O("Reset primaries", Object.keys(M.sets), (t) => {
 		let n = M.sets[t];
 		n && w(n, `${e.name} reset primaries: ${t}`);
-	}) : null, ...ne.sections.map(O), g ? U("p", { style: {
-		margin: 0,
-		color: u.tokens.textSecondary,
-		fontSize: 11
-	} }, g) : null);
+	}) : null, ...A.sections.map(ne));
 }
 //#endregion
 //#region src/index.ts
-function br(e) {
+function Cr(e) {
 	Ut(e), e.registerPipeline(Pe()), e.registerPipeline(yt()), e.registerPipeline(fn()), e.registerPanel({
 		id: "parametric-tonemappers.panel",
 		title: tr,
-		component: vr,
+		component: br,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
@@ -3093,11 +3120,11 @@ function br(e) {
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: gr
+		onReset: _r
 	});
 }
-function xr() {}
+function wr() {}
 //#endregion
-export { br as activate, xr as deactivate };
+export { Cr as activate, wr as deactivate };
 
 //# sourceMappingURL=index.js.map

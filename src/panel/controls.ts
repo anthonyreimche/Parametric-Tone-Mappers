@@ -5,7 +5,12 @@
 // L1817-2483) and sigmoid gui_init (src/iop/sigmoid.c L887-975) at
 // release-5.6.2, and Ansel's filmic rgb gui_init (src/iop/filmicrgb.c
 // L5417-5740) at 2fadf8a366, with the first letter capitalised and "color"
-// spelt "colour". Upstream wraps
+// spelt "colour". Slider labels are kept to one line of the core Slider's
+// label column, shortened where needed and with no unit (the panel names the
+// unit in the tooltip); the param table keeps upstream's wording. Steps keep
+// each value inside the Slider's value box, with Larger text on too, but for
+// filmic's grey and display targets, which need hundredths. Each sentence of a
+// tooltip starts with a capital. Upstream wraps
 // its tooltips with newlines; they are joined with a space here, except for
 // the heading line of the two power sliders. A slider's min and max are
 // upstream's soft range in display units (value * scale), so each sits inside
@@ -85,12 +90,12 @@ function primaryRows(stage: "before" | "after", when?: (p: AgxParams) => boolean
   return (["red", "green", "blue"] as const).flatMap((c): Control<AgxParams>[] =>
     stage === "before"
       ? [
-          agxSlider(`${c}_inset`, `${cap(c)} attenuation`, `Increase to desaturate ${c}s in highlights faster`, 0, 99, 0.1, "%", PCT, when, 0),
+          agxSlider(`${c}_inset`, `${cap(c)} inset`, `Increase to desaturate ${c}s in highlights faster`, 0, 99, 0.1, "%", PCT, when, 0),
           agxSlider(`${c}_rotation`, `${cap(c)} rotation`, `Shift the ${c} primary towards ${TOWARD[c]}`, -30, 30, 0.1, "°", DEG, when, 0),
         ]
       : [
-          agxSlider(`${c}_outset`, `${cap(c)} purity boost`, `Restore the purity of ${c}, mostly in midtones and shadows`, 0, 99, 0.1, "%", PCT, when, 0),
-          agxSlider(`${c}_unrotation`, `${cap(c)} reverse rotation`, `Reverse the colour shift in ${c}s`, -30, 30, 0.1, "°", DEG, when, 0),
+          agxSlider(`${c}_outset`, `${cap(c)} outset`, `Restore the purity of ${c}, mostly in midtones and shadows`, 0, 99, 0.1, "%", PCT, when, 0),
+          agxSlider(`${c}_unrotation`, `${cap(c)} reverse`, `Reverse the colour shift in ${c}s`, -30, 30, 0.1, "°", DEG, when, 0),
         ],
   );
 }
@@ -114,12 +119,12 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
       {
         title: "Input exposure range",
         controls: [
-          agxSlider("range_white_relative_ev", "White relative exposure", "Relative exposure above mid-grey (white point)", 1, 10, 0.01, "EV"),
-          agxSlider("range_black_relative_ev", "Black relative exposure", "Relative exposure below mid-grey (black point)", -20, -1, 0.01, "EV"),
+          agxSlider("range_white_relative_ev", "White point", "Relative exposure above mid-grey (white point)", 1, 10, 0.01, "EV"),
+          agxSlider("range_black_relative_ev", "Black point", "Relative exposure below mid-grey (black point)", -20, -1, 0.01, "EV"),
           agxSlider(
             "dynamic_range_scaling",
-            "Dynamic range scaling",
-            "Symmetrically increase or decrease the computed dynamic range. useful to give a safety margin to extreme luminances.",
+            "Range scaling",
+            "Symmetrically increase or decrease the computed dynamic range. Useful to give a safety margin to extreme luminances.",
             -50, 50, 0.1, "%", PCT,
           ),
           // ours: upstream's text names a darktable/Ansel control Safelight doesn't have
@@ -131,19 +136,19 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
       {
         title: "Basic curve parameters",
         controls: [
-          { kind: "pivot", label: "Pivot relative exposure", tooltip: "Set the pivot's input exposure in EV relative to mid-grey" },
-          agxSlider("curve_pivot_y_linear_output", "Pivot target output", "Darken or brighten the pivot (linear output power)", 0, 100, 0.1, "%", PCT),
+          { kind: "pivot", label: "Pivot", tooltip: "Set the pivot's input exposure in EV relative to mid-grey" },
+          agxSlider("curve_pivot_y_linear_output", "Pivot output", "Darken or brighten the pivot (linear output power)", 0, 100, 0.1, "%", PCT),
           agxSlider("curve_contrast_around_pivot", "Contrast", "Slope of the linear section around the pivot", 0.1, 5, 0.01),
           agxSlider(
             "curve_shoulder_power",
-            "Shoulder power",
-            "Contrast in highlights\nhigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white",
+            "Shoulder",
+            "Contrast in highlights\nHigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near white",
             1, 5, 0.01,
           ),
           agxSlider(
             "curve_toe_power",
-            "Toe power",
-            "Contrast in shadows\nhigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black",
+            "Toe",
+            "Contrast in shadows\nHigher values keep the slope nearly constant for longer, at the cost of a more sudden drop near black",
             1, 5, 0.01,
           ),
         ],
@@ -153,9 +158,9 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
         title: "Advanced curve parameters",
         collapsed: true,
         controls: [
-          agxSlider("curve_linear_ratio_above_pivot", "Shoulder start", "Length to keep curve linear above the pivot. may clip highlights", 0, 100, 0.1, "%", PCT),
+          agxSlider("curve_linear_ratio_above_pivot", "Shoulder start", "Length to keep curve linear above the pivot. May clip highlights", 0, 100, 0.1, "%", PCT),
           agxSlider("curve_target_display_white_ratio", "Target white", "Max linear output power", 50, 100, 0.1, "%", PCT),
-          agxSlider("curve_linear_ratio_below_pivot", "Toe start", "Length to keep curve linear below the pivot. may crush shadows", 0, 100, 0.1, "%", PCT),
+          agxSlider("curve_linear_ratio_below_pivot", "Toe start", "Length to keep curve linear below the pivot. May crush shadows", 0, 100, 0.1, "%", PCT),
           agxSlider("curve_target_display_black_ratio", "Target black", "Raise for a faded look", 0, 2.5, 0.01, "%", PCT),
           {
             kind: "toggle",
@@ -165,8 +170,8 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
           },
           agxSlider(
             "curve_gamma",
-            "Curve y gamma",
-            "Shifts the representation (but not the output power) of the pivot along the y axis of the curve. immediate contrast around the pivot is not affected, but shadows and highlights are; you may have to counteract it with the contrast slider or with toe / shoulder controls.",
+            "Curve gamma",
+            "Shifts the representation (but not the output power) of the pivot along the y axis of the curve. Immediate contrast around the pivot is not affected, but shadows and highlights are; you may have to counteract it with the contrast slider or with toe / shoulder controls.",
             1, 5, 0.01, "", 1, (p) => !p.auto_gamma,
           ),
         ],
@@ -178,7 +183,7 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
           agxSlider("look_slope", "Slope", "Decrease or increase contrast and brightness", 0, 2, 0.01),
           agxSlider("look_lift", "Lift", "Deepen or lift shadows", -0.5, 0.5, 0.01),
           agxSlider("look_brightness", "Brightness", "Increase or decrease brightness", 0, 2, 0.01),
-          agxSlider("look_saturation", "Saturation", "Decrease or increase saturation", 0, 200, 0.1, "%", PCT),
+          agxSlider("look_saturation", "Saturation", "Decrease or increase saturation", 0, 200, 1, "%", PCT),
           agxSlider("look_original_hue_mix_ratio", "Preserve hue", "Increase to bring hues closer to the original", 0, 100, 0.1, "%", PCT),
         ],
       },
@@ -190,7 +195,7 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
     tooltip: "Colour primaries adjustments",
     sections: [
       {
-        title: "Base",
+        title: "Base primaries",
         controls: [
           {
             kind: "select",
@@ -204,7 +209,7 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
             kind: "toggle",
             key: "disable_primaries_adjustments",
             label: "Disable adjustments",
-            tooltip: "Disable purity adjustments and rotations, only applying the curve. note that those adjustments are at the heart of AgX, without them the results are almost always going to be worse, especially with bright, saturated lights (e.g. LEDs). mainly intended to be used for experimenting.",
+            tooltip: "Disable purity adjustments and rotations, only applying the curve. Note that those adjustments are at the heart of AgX, without them the results are almost always going to be worse, especially with bright, saturated lights (e.g. LEDs). Mainly intended to be used for experimenting.",
           },
         ],
       },
@@ -217,7 +222,7 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
             kind: "toggle",
             key: "completely_reverse_primaries",
             label: "Reverse all",
-            tooltip: "Completely restore purity, undo all rotations, and hide the controls below. uncheck to restore the previous state.",
+            tooltip: "Completely restore purity, undo all rotations, and hide the controls below. Uncheck to restore the previous state.",
           },
           {
             kind: "action",
@@ -226,8 +231,8 @@ export const AGX_TABS: readonly TabSpec<AgxParams>[] = [
             tooltip: "Set parameters to completely reverse primaries modifications, but allow subsequent editing",
             enabled: restoreOn,
           },
-          agxSlider("master_outset_ratio", "Master purity boost", "Overall purity boost", 0, 200, 0.1, "%", PCT, restoreOn, 1),
-          agxSlider("master_unrotation_ratio", "Master rotation reversal", "Overall unrotation ratio", 0, 200, 0.1, "%", PCT, restoreOn, 1),
+          agxSlider("master_outset_ratio", "Master outset", "Overall purity boost", 0, 200, 1, "%", PCT, restoreOn, 1),
+          agxSlider("master_unrotation_ratio", "Master reverse", "Overall unrotation ratio", 0, 200, 1, "%", PCT, restoreOn, 1),
           ...primaryRows("after", restoreOn),
         ],
       },
@@ -248,33 +253,33 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
         controls: [
           filmicSlider(
             "grey_point_source",
-            "Middle grey luminance",
-            "Adjust to match the average luminance of the image's subject. the value entered here will then be remapped to 18.45%. decrease the value to increase the overall brightness.",
+            "Middle grey",
+            "Adjust to match the average luminance of the image's subject. The value entered here will then be remapped to 18.45%. Decrease the value to increase the overall brightness.",
             0.1, 36, 0.01, "%", 1, customGrey,
           ),
           filmicSlider(
             "white_point_source",
-            "White relative exposure",
-            "Number of stops between middle grey and pure white. this is a reading a lightmeter would give you on the scene. adjust so highlights clipping is avoided",
+            "White point",
+            "Number of stops between middle grey and pure white. This is a reading a lightmeter would give you on the scene. Adjust so highlights clipping is avoided",
             2, 8, 0.01, "EV",
           ),
           filmicSlider(
             "black_point_source",
-            "Black relative exposure",
-            "Number of stops between middle grey and pure black. this is a reading a lightmeter would give you on the scene. increase to get more contrast. decrease to recover more details in low-lights.",
+            "Black point",
+            "Number of stops between middle grey and pure black. This is a reading a lightmeter would give you on the scene. Increase to get more contrast. Decrease to recover more details in low-lights.",
             -14, -3, 0.01, "EV",
           ),
           filmicSlider(
             "security_factor",
-            "Dynamic range scaling",
-            "Symmetrically enlarge or shrink the computed dynamic range. useful to give a safety margin to extreme luminances.",
+            "Range scaling",
+            "Symmetrically enlarge or shrink the computed dynamic range. Useful to give a safety margin to extreme luminances.",
             -50, 50, 0.1, "%",
           ),
           {
             kind: "action",
             id: "filmicAutoTune",
             label: "Auto tune levels",
-            tooltip: "Try to optimize the settings with some statistical assumptions. this will fit the luminance range inside the histogram bounds. works better for landscapes and evenly-lit pictures but fails for high-keys, low-keys and high-ISO pictures. this is not an artificial intelligence, but a simple guess. ensure you understand its assumptions before using it.",
+            tooltip: "Try to optimize the settings with some statistical assumptions. This will fit the luminance range inside the histogram bounds. Works better for landscapes and evenly-lit pictures but fails for high-keys, low-keys and high-ISO pictures. This is not an artificial intelligence, but a simple guess. Ensure you understand its assumptions before using it.",
           },
         ],
       },
@@ -286,7 +291,7 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
             key: "custom_grey",
             label: "Use custom middle-grey values",
             // ours: upstream's text names a darktable/Ansel control Safelight doesn't have
-            tooltip: "Enable to input custom middle-grey values. this is not recommended in general. fix the global exposure with the Exposure slider instead. disable to use standard 18.45 % middle grey.",
+            tooltip: "Enable to input custom middle-grey values. This is not recommended in general. Fix the global exposure with the Exposure slider instead. Disable to use standard 18.45 % middle grey.",
           },
         ],
       },
@@ -300,11 +305,11 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
       {
         title: "Tone mapping",
         controls: [
-          filmicSlider("contrast", "Contrast", "Slope of the linear part of the curve affects mostly the mid-tones", 0.5, 3, 0.001),
+          filmicSlider("contrast", "Contrast", "Slope of the linear part of the curve affects mostly the mid-tones", 0.5, 3, 0.01),
           filmicSlider(
             "output_power",
             "Hardness",
-            "Equivalent to paper grade in analog. increase to make highlights brighter and less compressed. decrease to mute highlights.",
+            "Equivalent to paper grade in analogue. Increase to make highlights brighter and less compressed. Decrease to mute highlights.",
             1, 10, 0.01, "", 1, (p) => !p.auto_hardness,
           ),
           {
@@ -329,14 +334,14 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
             kind: "select",
             key: "highlights",
             label: "Contrast in highlights",
-            tooltip: "Shape of the highlights roll-off of the curve. perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. hard/soft/safe are the legacy polynomial/rational segments; hard compresses highlights more, soft less.",
+            tooltip: "Shape of the highlights roll-off of the curve. Perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. Hard/soft/safe are the legacy polynomial/rational segments; hard compresses highlights more, soft less.",
             options: CURVE_OPTIONS,
           },
           {
             kind: "select",
             key: "shadows",
             label: "Contrast in shadows",
-            tooltip: "Shape of the shadows roll-off of the curve. perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. hard/soft/safe are the legacy polynomial/rational segments; hard compresses shadows more, soft less.",
+            tooltip: "Shape of the shadows roll-off of the curve. Perceptual (default) is a generalized sigmoid derived from a perceptual appearance model: always smooth and monotonic. Hard/soft/safe are the legacy polynomial/rational segments; hard compresses shadows more, soft less.",
             options: CURVE_OPTIONS,
           },
           { kind: "graph" },
@@ -347,8 +352,8 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
         controls: [
           filmicSlider(
             "saturation",
-            "Colour preservation",
-            "How much of the per-channel hue drift to keep. saturation is not affected: valid diffuse colours (skin tones, product colours) keep their saturation and strongly compressed colours bleach, at any setting. -100% is pure AgX: full hue drift (the 'film' look). 0% (default) removes half the hue drift. +100% restores the original hues exactly.",
+            "Preserve hue",
+            "How much of the per-channel hue drift to keep. Saturation is not affected: valid diffuse colours (skin tones, product colours) keep their saturation and strongly compressed colours bleach, at any setting. -100% is pure AgX: full hue drift (the 'film' look). 0% (default) removes half the hue drift. +100% restores the original hues exactly.",
             -100, 100, 0.1, "%",
           ),
         ],
@@ -360,14 +365,14 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
             kind: "select",
             key: "version",
             label: "Colour science",
-            tooltip: "V8 tone maps each RGB channel separately in an inset rendering space: highlights bleach toward white and hues drift as tonal compression increases, with a parametric hue recovery on the colour preservation slider.",
+            tooltip: "V8 tone maps each RGB channel separately in an inset rendering space: highlights bleach toward white and hues drift as tonal compression increases, with a parametric hue recovery on the Preserve hue slider.",
             options: VERSION_OPTIONS,
           },
           {
             kind: "toggle",
             key: "auto_hardness",
             label: "Auto adjust hardness",
-            tooltip: "Enable to auto-set the look hardness depending on the scene white and black points. this keeps the middle grey on the identity line and improves fast tuning. disable if you want a manual control.",
+            tooltip: "Enable to auto-set the look hardness depending on the scene white and black points. This keeps the middle grey on the identity line and improves fast tuning. Disable if you want a manual control.",
           },
         ],
       },
@@ -381,14 +386,14 @@ export const FILMIC_TABS: readonly TabSpec<FilmicParams>[] = [
       {
         title: "Display",
         controls: [
-          filmicSlider("black_point_target", "Target black luminance", "Luminance of output pure black, this should be 0% except if you want a faded look", 0, 20, 0.0001, "%"),
+          filmicSlider("black_point_target", "Target black", "Luminance of output pure black, this should be 0% except if you want a faded look", 0, 20, 0.01, "%"),
           filmicSlider(
             "grey_point_target",
-            "Target middle grey",
-            "Middle grey value of the target display or colour space. you should never touch that unless you know what you are doing.",
+            "Target grey",
+            "Middle grey value of the target display or colour space. You should never touch that unless you know what you are doing.",
             1, 50, 0.01, "%", 1, customGrey,
           ),
-          filmicSlider("white_point_target", "Target white luminance", "Luminance of output pure white, this should be 100% except if you want a faded look", 0, 100, 0.01, "%"),
+          filmicSlider("white_point_target", "Target white", "Luminance of output pure white, this should be 100% except if you want a faded look", 0, 100, 0.01, "%"),
         ],
       },
     ],
@@ -402,7 +407,7 @@ const perChannel = (p: SigmoidParams): boolean => p.color_processing === PER_CHA
  *  soft range upstream; they span ±22.9°, just inside the hard ±0.4 rad
  *  (±22.918°), as a range input steps from its min and 0° must be on a step. */
 const sigmoidPrimaryRows = (["red", "green", "blue"] as const).flatMap((c): Control<SigmoidParams>[] => [
-  sigmoidSlider(`${c}_inset`, `${cap(c)} attenuation`, `Attenuate the purity of the ${c} primary`, 0, 50, 0.1, "%", PCT),
+  sigmoidSlider(`${c}_inset`, `${cap(c)} inset`, `Attenuate the purity of the ${c} primary`, 0, 50, 0.1, "%", PCT),
   sigmoidSlider(`${c}_rotation`, `${cap(c)} rotation`, `Rotate the ${c} primary`, -22.9, 22.9, 0.1, "°", DEG),
 ]);
 
@@ -420,18 +425,18 @@ export const SIGMOID_TABS: readonly TabSpec<SigmoidParams>[] = [
             "middle_grey_contrast",
             "Contrast",
             "Compression of the applied curve implicitly defines the supported input dynamic range",
-            0.7, 3, 0.001,
+            0.7, 3, 0.01,
           ),
           sigmoidSlider(
             "contrast_skewness",
             "Skew",
-            "Shift the compression towards shadows or highlights. negative values increase contrast in shadows. positive values increase contrast in highlights. the opposite end will see a reduction in contrast.",
+            "Shift the compression towards shadows or highlights. Negative values increase contrast in shadows. Positive values increase contrast in highlights. The opposite end will see a reduction in contrast.",
             -1, 1, 0.01,
           ),
         ],
       },
       {
-        title: "Colour",
+        title: "Colour processing",
         controls: [
           {
             kind: "select",
@@ -457,13 +462,13 @@ export const SIGMOID_TABS: readonly TabSpec<SigmoidParams>[] = [
           sigmoidSlider(
             "display_black_target",
             "Target black",
-            "The black luminance of the target display or print. can be used creatively for a faded look.",
-            0, 1, 0.0001, "%",
+            "The black luminance of the target display or print. Can be used creatively for a faded look.",
+            0, 1, 0.01, "%",
           ),
           sigmoidSlider(
             "display_white_target",
             "Target white",
-            "The white luminance of the target display or print. can be used creatively for a faded look or blowing out whites earlier.",
+            "The white luminance of the target display or print. Can be used creatively for a faded look or blowing out whites earlier.",
             50, 100, 0.1, "%",
           ),
         ],

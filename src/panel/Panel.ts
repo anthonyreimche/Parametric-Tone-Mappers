@@ -1,6 +1,6 @@
 // Parametric Tone Mappers, a Safelight extension. GPL-3.0-or-later. See LICENSE.
 
-// The Tone mapper panel: the settings of the transform the open photo renders
+// The Parametric Tone Mappers panel: the settings of the transform the open photo renders
 // with, laid out as its upstream lays them out (controls.ts), or a way to
 // switch to one when it renders with another.
 
@@ -12,15 +12,17 @@ import { FILMIC_PARAMS } from "../filmic/params";
 import { FILMIC_ID } from "../filmic/transform";
 import { defaults, qualify, readParams, unqualify, withinRange, type ParamTable, type ParamValues } from "../param-table";
 import { api, h } from "../runtime";
+import type { NoticeHandle } from "../safelight";
 import { SIGMOID_PARAMS } from "../sigmoid/params";
 import { SIGMOID_ID } from "../sigmoid/transform";
-import { AGX_TABS, FILMIC_TABS, SIGMOID_TABS, type ActionId, type Control, type SectionSpec, type TabSpec } from "./controls";
+import { AGX_TABS, FILMIC_TABS, SIGMOID_TABS, type ActionId, type Control, type SectionSpec, type TabSpec, type Unit } from "./controls";
 import { CurveGraph, agxGraph, filmicGraph, sigmoidGraph, type GraphData } from "./Graph";
 import { agxEdit, agxPivotEv, agxPivotX, agxSetFromAbove, filmicDirect, filmicEdit, filmicLatitudeBalance } from "./model";
 import { AGX_PRESETS, AGX_PRIMARIES, SIGMOID_PRESETS } from "./presets";
 
-export const PANEL_TITLE = "Tone mapper";
-export const INACTIVE_HINT = "This photo uses another display transform. Pick one of these to edit its settings here.";
+/** The extension's own name, as the dock's header and the View menu show a one-panel extension; the core
+ *  Panel drops its own header and insets the content only under a dock panel of the same title. */
+export const PANEL_TITLE = "Parametric Tone Mappers";
 export const OLDER_PROCESSING =
   "This photo uses the older processing, so Safelight's own highlight shoulder still runs before the transform. Use Update processing in Develop's status bar to give the transform the full range.";
 export const AUTO_UNSUPPORTED = "Auto tune needs a Safelight build that can measure the scene before the display transform.";
@@ -65,13 +67,23 @@ interface TransformUi<T extends ParamTable> {
 
 const decimals = (step: number): number => (String(step).split(".")[1] ?? "").length;
 
-/** A value as its slider shows it: to the step's decimals plus a guard digit,
- *  so a stored ratio times 100 reads 29.46, not 29.462451000000003. Display only. */
-const shown = (value: number, step: number): number => Number(value.toFixed(decimals(step) + 1));
+/** A value as its slider shows it: snapped to the step, since the core Slider
+ *  prints the value it is handed. Display only; the stored value is untouched. */
+const shown = (value: number, step: number): number => Number((Math.round(value / step) * step).toFixed(decimals(step)));
+
+const UNIT_NAMES: Readonly<Record<Unit, string>> = { "": "", EV: "EV", "%": "percent", "°": "degrees" };
+
+/** The core panels' slider labels carry no unit, and the label column has no room for one, so the tooltip
+ *  names it where its text doesn't already. */
+function withUnit(tooltip: string, unit: Unit): string {
+  if (!unit || tooltip.includes(unit)) return tooltip;
+  return `${tooltip}${/[.!?]$/.test(tooltip) ? "" : "."} Measured in ${UNIT_NAMES[unit]}.`;
+}
 
 interface SliderSpec {
   label: string;
   tooltip: string;
+  unit: Unit;
   value: number;
   min: number;
   max: number;
@@ -81,22 +93,20 @@ interface SliderSpec {
   onCommit(): void;
 }
 
-function slider({ label, tooltip, value, min, max, ...rest }: SliderSpec): ReactElement {
+function slider({ label, tooltip, unit, value, min, max, ...rest }: SliderSpec): ReactElement {
   const host = api();
   const now = shown(value, rest.step);
+  const title = withUnit(tooltip, unit);
   // A stored value past upstream's soft range widens the span to it, so the slider doesn't pull it back.
-  return h(
-    "div",
-    { key: label, title: tooltip },
-    h(host.components.Slider, { label, value: now, min: Math.min(min, now), max: Math.max(max, now), ...rest }),
-  );
+  return h(host.components.Slider, { key: label, label, title, value: now, min: Math.min(min, now), max: Math.max(max, now), ...rest });
 }
 
 const agxSpecial: Special<typeof AGX_PARAMS> = (c, p, gesture) => {
   if (c.kind !== "pivot") return null;
   return slider({
-    label: `${c.label} (EV)`,
+    label: c.label,
     tooltip: c.tooltip,
+    unit: "EV",
     value: agxPivotEv(p),
     min: p.range_black_relative_ev,
     max: p.range_white_relative_ev,
@@ -113,8 +123,9 @@ const agxSpecial: Special<typeof AGX_PARAMS> = (c, p, gesture) => {
 const filmicSpecial: Special<typeof FILMIC_PARAMS> = (c, p, gesture) => {
   if (c.kind !== "direct") return null;
   return slider({
-    label: `${c.label} (%)`,
+    label: c.label,
     tooltip: c.tooltip,
+    unit: "%",
     value: filmicDirect(p)[c.side],
     min: c.min,
     max: c.max,
@@ -191,23 +202,24 @@ export function resetActive(): void {
   else if (id === SIGMOID_ID) resetTo(SIGMOID_UI);
 }
 
+const switchTitle = (name: string): string => `Render this photo with ${name} and edit its settings here`;
+
 function Inactive(): ReactElement {
   const ui = api().ui;
   return h(
-    ui.Stack,
-    { gap: 8 },
-    h("p", { style: { margin: 0, color: ui.tokens.textSecondary, fontSize: 11 } }, INACTIVE_HINT),
-    h(
-      ui.Row,
-      { gap: 6, wrap: true },
-      h(ui.Button, { onClick: () => choose(AGX_ID) }, "Use AgX (parametric)"),
-      h(ui.Button, { onClick: () => choose(FILMIC_ID) }, "Use Filmic RGB (parametric)"),
-      h(ui.Button, { onClick: () => choose(SIGMOID_ID) }, "Use Sigmoid (parametric)"),
-    ),
+    ui.Row,
+    { gap: 6, wrap: true },
+    h(ui.Button, { title: switchTitle("AgX"), onClick: () => choose(AGX_ID) }, "Use AgX (parametric)"),
+    h(ui.Button, { title: switchTitle("Filmic RGB"), onClick: () => choose(FILMIC_ID) }, "Use Filmic RGB (parametric)"),
+    h(ui.Button, { title: switchTitle("Sigmoid"), onClick: () => choose(SIGMOID_ID) }, "Use Sigmoid (parametric)"),
   );
 }
 
 export function TonePanel(): ReactElement {
+  return h(api().components.Panel, { title: PANEL_TITLE, children: h(Transform, null) });
+}
+
+function Transform(): ReactElement {
   const host = api();
   const { useDevelopStore, usePipelineStore } = host.stores;
   const pick = useDevelopStore((s) => s.params.displayTransform);
@@ -216,7 +228,7 @@ export function TonePanel(): ReactElement {
   // A photo without a pick follows the Preferences default, so a change of it draws again.
   usePipelineStore((s) => s.activeId);
   const id = host.pipelines.effectiveId(pick);
-  // Keyed per transform and photo, so either change starts from the saved tab, with no message and no gesture.
+  // Keyed per transform and photo, so either change starts from the saved tab, with no notice and no gesture.
   const key = `${id}:${photoId}`;
   if (id === AGX_ID) return h(Body<typeof AGX_PARAMS>, { key, ui: AGX_UI, processVersion });
   if (id === FILMIC_ID) return h(Body<typeof FILMIC_PARAMS>, { key, ui: FILMIC_UI, processVersion });
@@ -233,13 +245,15 @@ interface BodyProps<T extends ParamTable> {
 
 function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): ReactElement {
   const host = api();
-  const { useRef, useState } = host.react;
+  const { useEffect, useRef, useState } = host.react;
   const kit = host.ui;
   const dev = host.stores.useDevelopStore;
   const scope = host.develop.useParamScope();
   const tabKey = `${ui.id}.tab`;
   const [tab, setTab] = useState<string>(() => host.settings.get(tabKey, ui.tabs[0].value));
-  const [message, setMessage] = useState<string | null>(null);
+  const notice = useRef<NoticeHandle | null>(null);
+  // Keyed per transform and photo, so a notice goes when either changes.
+  useEffect(() => () => notice.current?.close(), []);
   // The collapsibles' state lives in settings; this re-renders when one flips.
   const [, bump] = useState(0);
   // A gesture's start: its params, the bag as it stored them, and the bag keys the gesture's writes have set.
@@ -284,7 +298,8 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
   const run = async (id: ActionId) => {
     const action = ui.actions[id];
     if (!action) return;
-    setMessage(null);
+    notice.current?.close();
+    notice.current = null;
     if (!action.scene) return write(action.run(read(), dev.getState().params.exposure), action.label, action.raw);
     const photo = dev.getState().photoId;
     let stats: FrameStats | "unsupported" | "no frame";
@@ -296,8 +311,8 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     // A capture belongs to the photo and the transform it started on.
     const now = dev.getState();
     if (now.photoId !== photo || host.pipelines.effectiveId(now.params.displayTransform) !== ui.id) return;
-    if (stats === "unsupported") setMessage(AUTO_UNSUPPORTED);
-    else if (stats === "no frame") setMessage(AUTO_NO_FRAME);
+    if (stats === "unsupported") notice.current = kit.notify({ message: AUTO_UNSUPPORTED, tone: "warning" });
+    else if (stats === "no frame") notice.current = kit.notify({ message: AUTO_NO_FRAME, tone: "warning" });
     else write(action.run(read(), stats), action.label, action.raw);
   };
 
@@ -306,8 +321,9 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     switch (c.kind) {
       case "slider":
         return slider({
-          label: c.unit ? `${c.label} (${c.unit})` : c.label,
+          label: c.label,
           tooltip: c.tooltip,
+          unit: c.unit,
           value: (p[c.key] as number) * c.scale,
           min: c.min,
           max: c.max,
@@ -317,16 +333,18 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           onCommit: () => gesture.commit(c.label),
         });
       case "toggle":
-        return h(
-          "div",
-          { key: c.key, title: c.tooltip },
-          h(kit.Toggle, { checked: p[c.key] as boolean, label: c.label, onChange: (v: boolean) => write(one(c.key, v), c.label) }),
-        );
+        return h(kit.Toggle, {
+          key: c.key,
+          checked: p[c.key] as boolean,
+          label: c.label,
+          title: c.tooltip,
+          onChange: (v: boolean) => write(one(c.key, v), c.label),
+        });
       case "select": {
         const v = p[c.key] as number;
         // base_primaries 0 (export profile) isn't offered; it renders in the working space.
         const offered = c.options.some(([o]) => o === v) ? v : c.options[1][0];
-        return h(kit.Select, {
+        const menu = h(kit.Select, {
           key: c.key,
           ariaLabel: c.label,
           title: c.tooltip,
@@ -334,6 +352,8 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           options: c.options.map(([o, label]) => ({ value: String(o), label })),
           onChange: (s: string) => write(one(c.key, Number(s)), c.label),
         });
+        // The heading of the section a menu opens names it; a field label would stack a second heading in the same look.
+        return i === 0 ? menu : h(kit.Field, { key: c.key, label: c.label }, menu);
       }
       case "action": {
         const unsupported = ui.actions[c.id]?.scene === true && !host.develop.captureFloatFrame;
@@ -372,7 +392,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           open ? "Hide" : "Show",
         )
       : undefined;
-    return h(kit.Section, { key: s.title, title: s.title, right: toggle }, open ? h(kit.Stack, { gap: 6 }, ...s.controls.map(control)) : null);
+    return h(kit.Section, { key: s.title, title: s.title, right: toggle }, open ? h(kit.Stack, { gap: 2 }, ...s.controls.map(control)) : null);
   };
 
   const menu = (label: string, names: readonly string[], apply: (name: string) => void): ReactElement =>
@@ -385,21 +405,23 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
   return h(
     kit.Stack,
     { gap: 10 },
-    (processVersion ?? 1) < 2 ? h("p", { style: { margin: 0, color: kit.tokens.textMuted, fontSize: 11 } }, OLDER_PROCESSING) : null,
+    (processVersion ?? 1) < 2 ? h("span", { title: OLDER_PROCESSING, style: { alignSelf: "flex-start" } }, h(kit.Badge, null, "Older processing")) : null,
     presets
       ? menu("Preset", presets.map((x) => x.name), (name) => {
           const preset = presets.find((x) => x.name === name);
           if (preset) write(preset.params, `${ui.name} preset: ${name}`, true);
         })
       : null,
-    h(kit.SegmentedControl, {
-      value: active.value,
-      options: tabs.map((t) => ({ value: t.value, label: t.label, title: t.tooltip })),
-      onChange: (v: string) => {
-        host.settings.set(tabKey, v);
-        setTab(v);
-      },
-    }),
+    tabs.length > 1
+      ? h(kit.SegmentedControl, {
+          value: active.value,
+          options: tabs.map((t) => ({ value: t.value, label: t.label, title: t.tooltip })),
+          onChange: (v: string) => {
+            host.settings.set(tabKey, v);
+            setTab(v);
+          },
+        })
+      : null,
     resets && active.value === resets.tab
       ? menu("Reset primaries", Object.keys(resets.sets), (name) => {
           const set = resets.sets[name];
@@ -407,6 +429,5 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
         })
       : null,
     ...active.sections.map(section),
-    message ? h("p", { style: { margin: 0, color: kit.tokens.textSecondary, fontSize: 11 } }, message) : null,
   );
 }

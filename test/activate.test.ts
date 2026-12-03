@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { activate } from "../src/index";
-import { resetActive } from "../src/panel/Panel";
+import { PANEL_TITLE, resetActive } from "../src/panel/Panel";
 import type { GlslType, PipelineContribution } from "../src/safelight";
+import readme from "../README.md?raw";
 import { fakeApi } from "./support/fake-api";
 
 const registered = (): PipelineContribution[] => {
@@ -15,15 +16,20 @@ const VECTORS: Readonly<Record<GlslType, number>> = {
 };
 
 describe("activate", () => {
-  it("registers the three transforms and the Tone mapper panel", () => {
+  it("registers the three transforms and one panel, titled as the extension is, as the dock shows it", () => {
     const rig = fakeApi();
     activate(rig.api);
     expect(rig.pipelines.map((c) => c.id)).toEqual([
       "parametric-tonemappers.agx", "parametric-tonemappers.filmic", "parametric-tonemappers.sigmoid",
     ]);
-    expect(rig.panels.map((p) => [p.id, p.title])).toEqual([["parametric-tonemappers.panel", "Tone mapper"]]);
+    expect(rig.panels.map((p) => [p.id, p.title])).toEqual([["parametric-tonemappers.panel", "Parametric Tone Mappers"]]);
     expect(rig.panels[0].defaultDock).toEqual({ module: "develop", direction: "right", order: 4, width: 268 });
     expect(rig.panels[0].onReset).toBe(resetActive);
+  });
+
+  it("names the panel in the README as the app shows it", () => {
+    expect(readme).toContain(`**${PANEL_TITLE}** panel`);
+    expect(readme).not.toMatch(/Tone mapper\b/);
   });
 
   // The transform's settings are photo-level (the display transform is per photo and derives from the
