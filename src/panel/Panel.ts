@@ -44,7 +44,7 @@ type Action<T extends ParamTable> =
 interface Gesture<T extends ParamTable> {
   from(): ParamValues<T>;
   write(patch: Patch<T>): void;
-  commit(label: string): void;
+  commit(label: string, detail?: string): void;
 }
 
 /** What the panel draws for a control only one transform has (AgX's pivot in
@@ -116,7 +116,7 @@ const agxSpecial: Special<typeof AGX_PARAMS> = (c, p, gesture) => {
       const from = gesture.from();
       gesture.write({ curve_pivot_x: agxPivotX({ black: from.range_black_relative_ev, white: from.range_white_relative_ev }, ev) });
     },
-    onCommit: () => gesture.commit(c.label),
+    onCommit: () => gesture.commit(c.label, `${shown(agxPivotEv(p), 0.01)} EV`),
   });
 };
 
@@ -136,7 +136,7 @@ const filmicSpecial: Special<typeof FILMIC_PARAMS> = (c, p, gesture) => {
       const was = filmicDirect(from);
       gesture.write(c.side === "toe" ? filmicLatitudeBalance(from, v, was.shoulder) : filmicLatitudeBalance(from, was.toe, v));
     },
-    onCommit: () => gesture.commit(c.label),
+    onCommit: () => gesture.commit(c.label, `${shown(filmicDirect(p)[c.side], 0.1)}%`),
   });
 };
 
@@ -181,16 +181,16 @@ const SIGMOID_UI: TransformUi<typeof SIGMOID_PARAMS> = {
   presets: SIGMOID_PRESETS,
 };
 
-function choose(id: string): void {
+function choose(id: string, name: string): void {
   const dev = api().stores.useDevelopStore.getState();
   dev.setParam("displayTransform", id);
-  void dev.commitEdit("Display transform");
+  void dev.commitEdit("Display transform", { detail: name });
 }
 
 function resetTo<T extends ParamTable>(ui: TransformUi<T>): void {
   const dev = api().stores.useDevelopStore.getState();
   dev.setDynParams(qualify(ui.id, defaults(ui.table)));
-  void dev.commitEdit(`${ui.name} reset`);
+  void dev.commitEdit(`${ui.name} reset`, { detail: "Defaults" });
 }
 
 /** Resets the open photo's transform to upstream's defaults (PanelContribution.onReset). */
@@ -209,9 +209,9 @@ function Inactive(): ReactElement {
   return h(
     ui.Row,
     { gap: 6, wrap: true },
-    h(ui.Button, { title: switchTitle("AgX"), onClick: () => choose(AGX_ID) }, "Use AgX (parametric)"),
-    h(ui.Button, { title: switchTitle("Filmic RGB"), onClick: () => choose(FILMIC_ID) }, "Use Filmic RGB (parametric)"),
-    h(ui.Button, { title: switchTitle("Sigmoid"), onClick: () => choose(SIGMOID_ID) }, "Use Sigmoid (parametric)"),
+    h(ui.Button, { title: switchTitle("AgX"), onClick: () => choose(AGX_ID, "AgX") }, "Use AgX (parametric)"),
+    h(ui.Button, { title: switchTitle("Filmic RGB"), onClick: () => choose(FILMIC_ID, "Filmic RGB") }, "Use Filmic RGB (parametric)"),
+    h(ui.Button, { title: switchTitle("Sigmoid"), onClick: () => choose(SIGMOID_ID, "Sigmoid") }, "Use Sigmoid (parametric)"),
   );
 }
 
@@ -269,11 +269,22 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     const held = withinRange(ui.table, patch);
     return qualify(ui.id, withinRange(ui.table, raw ? held : ui.edit(from, held)));
   };
+  /** A history label that names its transform, so "Highlights" here isn't read as Basic's. */
+  const named = (label: string): string => (label.startsWith(ui.name) ? label : `${ui.name} ${label.charAt(0).toLowerCase()}${label.slice(1)}`);
   /** A toggle, menu, button or preset: written and committed at once, coupled from the params as they are. */
-  const write = (patch: Patch<T>, label: string, raw = false) => {
+  const write = (patch: Patch<T>, label: string, detail: string, raw = false) => {
     scope.setParams(coupled(read(), patch, raw));
-    scope.commit(label);
+    scope.commit(named(label), { detail });
   };
+  const format = (key: string, value: number): string => host.params.format(`${ui.id}.${key}`, value);
+  const sliderLabels = new Map(
+    ui.tabs.flatMap((t) => t.sections.flatMap((s) => s.controls.flatMap((c) => (c.kind === "slider" ? [[String(c.key), c.label] as const] : [])))),
+  );
+  /** A patch as the sliders it moved show it: "White point 6.5 EV · Black point -10 EV". */
+  const summary = (patch: Patch<T>): string =>
+    Object.entries(patch)
+      .flatMap(([key, value]) => (typeof value === "number" && sliderLabels.has(key) ? [`${sliderLabels.get(key)} ${format(key, value)}`] : []))
+      .join(" · ");
   const start = () => (started.current ??= { from: read(), stored: scope.getParams(), keys: new Set<string>() });
   const gesture: Gesture<T> = {
     from: () => start().from,
@@ -287,9 +298,9 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
       for (const k of keys) laid[k] = k in next ? next[k] : stored[k];
       scope.setParams(laid);
     },
-    commit: (label) => {
+    commit: (label, detail) => {
       started.current = null;
-      scope.commit(label);
+      scope.commit(named(label), { detail });
     },
   };
   // A one-key patch: `key` is one of the table's keys and `value` has its param's type.
@@ -300,7 +311,10 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     if (!action) return;
     notice.current?.close();
     notice.current = null;
-    if (!action.scene) return write(action.run(read(), dev.getState().params.exposure), action.label, action.raw);
+    if (!action.scene) {
+      const patch = action.run(read(), dev.getState().params.exposure);
+      return write(patch, action.label, summary(patch), action.raw);
+    }
     const photo = dev.getState().photoId;
     let stats: FrameStats | "unsupported" | "no frame";
     try {
@@ -313,7 +327,10 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     if (now.photoId !== photo || host.pipelines.effectiveId(now.params.displayTransform) !== ui.id) return;
     if (stats === "unsupported") notice.current = kit.notify({ message: AUTO_UNSUPPORTED, tone: "warning" });
     else if (stats === "no frame") notice.current = kit.notify({ message: AUTO_NO_FRAME, tone: "warning" });
-    else write(action.run(read(), stats), action.label, action.raw);
+    else {
+      const patch = action.run(read(), stats);
+      write(patch, action.label, summary(patch), action.raw);
+    }
   };
 
   const control = (c: Control<ParamValues<T>>, i: number): ReactNode => {
@@ -330,7 +347,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           step: c.step,
           defaultValue: (c.reset ?? (base[c.key] as number)) * c.scale,
           onChange: (v) => gesture.write(one(c.key, v / c.scale)),
-          onCommit: () => gesture.commit(c.label),
+          onCommit: () => gesture.commit(c.label, format(String(c.key), read()[c.key] as number)),
         });
       case "toggle":
         return h(kit.Toggle, {
@@ -338,7 +355,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           checked: p[c.key] as boolean,
           label: c.label,
           title: c.tooltip,
-          onChange: (v: boolean) => write(one(c.key, v), c.label),
+          onChange: (v: boolean) => write(one(c.key, v), c.label, v ? "On" : "Off"),
         });
       case "select": {
         const v = p[c.key] as number;
@@ -350,7 +367,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           title: c.tooltip,
           value: String(offered),
           options: c.options.map(([o, label]) => ({ value: String(o), label })),
-          onChange: (s: string) => write(one(c.key, Number(s)), c.label),
+          onChange: (s: string) => write(one(c.key, Number(s)), c.label, format(String(c.key), Number(s))),
         });
         // The heading of the section a menu opens names it; a field label would stack a second heading in the same look.
         return i === 0 ? menu : h(kit.Field, { key: c.key, label: c.label }, menu);
@@ -409,7 +426,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     presets
       ? menu("Preset", presets.map((x) => x.name), (name) => {
           const preset = presets.find((x) => x.name === name);
-          if (preset) write(preset.params, `${ui.name} preset: ${name}`, true);
+          if (preset) write(preset.params, `${ui.name} preset: ${name}`, name, true);
         })
       : null,
     tabs.length > 1
@@ -425,7 +442,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     resets && active.value === resets.tab
       ? menu("Reset primaries", Object.keys(resets.sets), (name) => {
           const set = resets.sets[name];
-          if (set) write(set, `${ui.name} reset primaries: ${name}`);
+          if (set) write(set, `${ui.name} reset primaries: ${name}`, name);
         })
       : null,
     ...active.sections.map(section),

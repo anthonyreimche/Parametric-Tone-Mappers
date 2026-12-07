@@ -6,7 +6,7 @@
 // them through withinRange. clampTo is the one place a number is clamped to
 // what upstream allows.
 
-import type { GlslType, UniformDeclaration, UniformValue } from "./safelight";
+import type { GlslType, ParamDisplay, UniformDeclaration, UniformValue } from "./safelight";
 
 export type ParamDef =
   | { readonly type: "float" | "int"; readonly default: number; readonly min: number; readonly max: number; readonly label: string }
@@ -18,12 +18,15 @@ export type ParamValues<T extends ParamTable> = {
   -readonly [K in keyof T]: T[K] extends { readonly type: "bool" } ? boolean : number;
 };
 
-export function declarations(table: ParamTable): UniformDeclaration[] {
-  return Object.entries(table).map(([key, d]): UniformDeclaration =>
-    d.type === "bool"
-      ? { key, glslType: "bool", default: d.default, label: d.label }
-      : { key, glslType: d.type, default: d.default, range: { min: d.min, max: d.max }, label: d.label },
-  );
+/** The table's params as uniforms, each with how its control shows it (`display`, by key). */
+export function declarations(table: ParamTable, display: Readonly<Record<string, ParamDisplay>> = {}): UniformDeclaration[] {
+  return Object.entries(table).map(([key, d]): UniformDeclaration => {
+    const base: UniformDeclaration =
+      d.type === "bool"
+        ? { key, glslType: "bool", default: d.default, label: d.label }
+        : { key, glslType: d.type, default: d.default, range: { min: d.min, max: d.max }, label: d.label };
+    return key in display ? { ...base, display: display[key] } : base;
+  });
 }
 
 type NumberDef = Extract<ParamDef, { readonly type: "float" | "int" }>;

@@ -1,5 +1,6 @@
 // Parametric Tone Mappers, a Safelight extension. GPL-3.0-or-later. See LICENSE.
 
+import { SIGMOID_DISPLAY } from "../panel/controls";
 import { declarations, readParams, uniformDeclarations } from "../param-table";
 import type { PipelineContribution } from "../safelight";
 import { SIGMOID_UNIFORM_TYPES, deriveSigmoid, type SigmoidUniforms } from "./derive";
@@ -21,7 +22,7 @@ export function sigmoidTransform(): PipelineContribution {
     helpers: SIGMOID_HELPERS,
     skipBaseCurve: true,
     skipToneShoulder: true,
-    params: declarations(SIGMOID_PARAMS),
+    params: declarations(SIGMOID_PARAMS, SIGMOID_DISPLAY),
     derive: {
       uniforms: uniformDeclarations(SIGMOID_UNIFORM_TYPES, SIGMOID_DEFAULT_UNIFORMS),
       fn: (values) => deriveSigmoid(readParams(SIGMOID_PARAMS, values)),

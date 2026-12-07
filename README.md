@@ -1,6 +1,6 @@
 # Parametric Tone Mappers
 
-A Safelight extension that adds three display transforms with all of their sliders, ported from their upstream modules, and a **Parametric Tone Mappers** panel in Develop to edit them. It needs Safelight 3.2.9 or later.
+A Safelight extension that adds three display transforms with all of their sliders, ported from their upstream modules, and a **Parametric Tone Mappers** panel in Develop to edit them. It needs Safelight 3.2.10 or later.
 
 - **AgX (parametric)**: a port of the upstream AgX module.
 - **Filmic RGB (parametric)**: a port of the upstream filmic rgb module, colour science v8.

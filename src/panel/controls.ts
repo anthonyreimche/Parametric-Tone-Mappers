@@ -23,6 +23,7 @@
 
 import { AGX_BASE_PRIMARIES, type AgxParams } from "../agx/params";
 import { FILMIC_CURVES, FILMIC_VERSIONS, type FilmicParams } from "../filmic/params";
+import type { ParamDisplay } from "../safelight";
 import { PER_CHANNEL, SIGMOID_BASE_PRIMARIES, SIGMOID_METHODS, type SigmoidParams } from "../sigmoid/params";
 
 export type Unit = "" | "EV" | "%" | "°";
@@ -499,3 +500,32 @@ export const SIGMOID_TABS: readonly TabSpec<SigmoidParams>[] = [
     ],
   },
 ];
+
+const decimalsOf = (step: number): number => (String(step).split(".")[1] ?? "").length;
+
+/** How each slider and menu of `tabs` shows its param, by key, as History and
+ *  slu must show it: a slider's scale, unit and decimals, a menu's names. */
+export function displayOf<P>(tabs: readonly TabSpec<P>[]): Record<string, ParamDisplay> {
+  const out: Record<string, ParamDisplay> = {};
+  for (const tab of tabs) {
+    for (const section of tab.sections) {
+      for (const c of section.controls) {
+        if (c.kind === "slider") {
+          out[c.key] ??= { ...(c.scale !== 1 && { scale: c.scale }), ...(c.unit !== "" && { unit: c.unit }), decimals: decimalsOf(c.step) };
+        } else if (c.kind === "select") {
+          out[c.key] ??= { options: c.options.map(([value, label]) => ({ value, label })) };
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** AgX's base primaries: the menu leaves out 0 (the export profile), which renders in the working space. */
+export const AGX_DISPLAY: Record<string, ParamDisplay> = {
+  ...displayOf(AGX_TABS),
+  base_primaries: { options: [[0, cap(AGX_BASE_PRIMARIES[0])] as const, ...BASE_PRIMARY_OPTIONS].map(([value, label]) => ({ value, label })) },
+};
+
+export const FILMIC_DISPLAY = displayOf(FILMIC_TABS);
+export const SIGMOID_DISPLAY = displayOf(SIGMOID_TABS);

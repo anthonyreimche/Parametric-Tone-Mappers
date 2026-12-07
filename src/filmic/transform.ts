@@ -1,5 +1,6 @@
 // Parametric Tone Mappers, a Safelight extension. GPL-3.0-or-later. See LICENSE.
 
+import { FILMIC_DISPLAY } from "../panel/controls";
 import { declarations, readParams, uniformDeclarations } from "../param-table";
 import type { PipelineContribution } from "../safelight";
 import { FILMIC_UNIFORM_TYPES, deriveFilmic, type FilmicUniforms } from "./derive";
@@ -22,7 +23,7 @@ export function filmicTransform(): PipelineContribution {
     helpers: FILMIC_HELPERS,
     skipBaseCurve: true,
     skipToneShoulder: true,
-    params: declarations(FILMIC_PARAMS),
+    params: declarations(FILMIC_PARAMS, FILMIC_DISPLAY),
     derive: {
       uniforms: uniformDeclarations(FILMIC_UNIFORM_TYPES, FILMIC_DEFAULT_UNIFORMS),
       fn: (values) => deriveFilmic(readParams(FILMIC_PARAMS, values)),

@@ -1,5 +1,6 @@
 // Parametric Tone Mappers, a Safelight extension. GPL-3.0-or-later. See LICENSE.
 
+import { AGX_DISPLAY } from "../panel/controls";
 import { declarations, readParams, uniformDeclarations } from "../param-table";
 import type { PipelineContribution } from "../safelight";
 import { AGX_UNIFORM_TYPES, deriveAgx, type AgxUniforms } from "./derive";
@@ -22,7 +23,7 @@ export function agxTransform(): PipelineContribution {
     helpers: AGX_HELPERS,
     skipBaseCurve: true,
     skipToneShoulder: true,
-    params: declarations(AGX_PARAMS),
+    params: declarations(AGX_PARAMS, AGX_DISPLAY),
     derive: {
       uniforms: uniformDeclarations(AGX_UNIFORM_TYPES, AGX_DEFAULT_UNIFORMS),
       fn: (values) => deriveAgx(readParams(AGX_PARAMS, values)),

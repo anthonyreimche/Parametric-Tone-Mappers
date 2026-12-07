@@ -66,7 +66,7 @@ describe("Sigmoid", () => {
     expect(bag()[key("middle_grey_contrast")]).toBe(2.2);
     expect(rig.commits).toEqual([]);
     fireEvent.mouseUp(slider(/^Contrast/));
-    expect(rig.commits).toEqual(["Contrast"]);
+    expect(rig.commits).toEqual(["Sigmoid contrast"]);
   });
 
   it("lays contrast and skew over darktable's soft ranges", () => {
@@ -85,7 +85,7 @@ describe("Sigmoid", () => {
     mount({ displayTransform: SIGMOID_ID });
     fireEvent.change(combobox("Colour processing"), { target: { value: "1" } });
     expect(bag()[key("color_processing")]).toBe(1);
-    expect(rig.commits).toEqual(["Colour processing"]);
+    expect(rig.commits).toEqual(["Sigmoid colour processing"]);
     expect(screen.queryByRole("slider", { name: /^Preserve hue/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Primaries" })).toBeNull();
   });

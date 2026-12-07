@@ -70,6 +70,7 @@ describe("a photo on another transform", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use AgX (parametric)" }));
     expect(rig.develop.getState().params.displayTransform).toBe(AGX_ID);
     expect(rig.commits).toEqual(["Display transform"]);
+    expect(rig.details).toEqual(["AgX"]);
   });
 
   it("switches to filmic the same way", () => {
@@ -141,7 +142,8 @@ describe("AgX", () => {
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBe(8);
     expect(rig.commits).toEqual([]);
     fireEvent.mouseUp(slider(/^White point/));
-    expect(rig.commits).toEqual(["White point"]);
+    expect(rig.commits).toEqual(["AgX white point"]);
+    expect(rig.details).toEqual(["8 EV"]);
   });
 
   it("keeps the pivot's EV when black moves, and commits the drag once", () => {
@@ -151,7 +153,7 @@ describe("AgX", () => {
     fireEvent.mouseUp(slider(/^Black point/));
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBe(-14);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Black point"]);
+    expect(rig.commits).toEqual(["AgX black point"]);
   });
 
   it("holds a white typed past its hard range before keeping the pivot's EV", () => {
@@ -175,7 +177,7 @@ describe("AgX", () => {
     type("Black point value", ["-", "-0", "-0.", "-0.5"]);
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBe(-0.5);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Black point"]);
+    expect(rig.commits).toEqual(["AgX black point"]);
   });
 
   it("lands a drag of the dynamic range scaling where one jump to its last value would", () => {
@@ -200,7 +202,8 @@ describe("AgX", () => {
     }
     expect(agxPivotEv(agxBag())).toBeCloseTo(2, 9);
     expect(agxBag().range_white_relative_ev).toBe(8);
-    expect(rig.commits).toEqual(["White point", "Pivot", "Black point"]);
+    expect(rig.commits).toEqual(["AgX white point", "AgX pivot", "AgX black point"]);
+    expect(rig.details).toEqual(["8 EV", "2 EV", "-12 EV"]);
   });
 
   // A gesture that ends on its start value keeps nothing an earlier frame coupled: the bag is the start's,
@@ -266,7 +269,7 @@ describe("AgX", () => {
     expect(bag()[`${AGX_ID}.red_inset`]).toBe(0.99);
     expect(rig.commits).toEqual([]);
     fireEvent.blur(field("Red inset value"));
-    expect(rig.commits).toEqual(["Red inset"]);
+    expect(rig.commits).toEqual(["AgX red inset"]);
   });
 
   it("widens a slider to a stored value past its soft range instead of pulling it back", () => {
@@ -284,6 +287,7 @@ describe("AgX", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Preset" }), { target: { value: "classic | punchy" } });
     expect(bag()[`${AGX_ID}.look_saturation`]).toBe(1.4);
     expect(rig.commits).toEqual(["AgX preset: classic | punchy"]);
+    expect(rig.details).toEqual(["classic | punchy"]);
   });
 
   it("lands a preset's own ends and pivot under another dynamic range scaling", () => {
@@ -309,6 +313,7 @@ describe("AgX", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Reset primaries" }), { target: { value: "unmodified" } });
     expect(bag()[`${AGX_ID}.red_inset`]).toBe(0);
     expect(rig.commits).toEqual(["AgX reset primaries: unmodified"]);
+    expect(rig.details).toEqual(["unmodified"]);
   });
 
   it("offers Reset primaries on the Primaries tab only", () => {
@@ -321,7 +326,7 @@ describe("AgX", () => {
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
     fireEvent.doubleClick(slider(/^Red inset/));
     expect(bag()[`${AGX_ID}.red_inset`]).toBe(0);
-    expect(rig.commits).toEqual(["Red inset"]);
+    expect(rig.commits).toEqual(["AgX red inset"]);
   });
 
   it("resets a slider that has no reset value to the shipped one", () => {
@@ -373,7 +378,7 @@ describe("AgX", () => {
     expect(bag()[`${AGX_ID}.range_black_relative_ev`]).toBeCloseTo(-10 * grown, 9);
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBeCloseTo(6.5 * grown, 9);
     expect(agxPivotEv(agxBag())).toBeCloseTo(0, 9);
-    expect(rig.commits).toEqual(["Range scaling"]);
+    expect(rig.commits).toEqual(["AgX range scaling"]);
   });
 
   it("hides the primaries' sliders when adjustments are off", () => {
@@ -401,6 +406,9 @@ describe("AgX", () => {
     expect(bag()[`${AGX_ID}.blue_unrotation`]).toBe(AGX_DEFAULTS.blue_rotation);
     expect(bag()[`${AGX_ID}.master_unrotation_ratio`]).toBe(1);
     expect(rig.commits).toEqual(["AgX set from above"]);
+    expect(rig.details).toEqual([
+      "Master outset 100% · Master reverse 100% · Red outset 29.5% · Green outset 25.9% · Blue outset 14.6% · Red reverse 2° · Green reverse -1.2° · Blue reverse -3.6°",
+    ]);
   });
 
   it("switches a toggle and commits at once", () => {
@@ -408,7 +416,8 @@ describe("AgX", () => {
     fireEvent.click(screen.getByRole("button", { name: "Primaries" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Reverse all" }));
     expect(bag()[`${AGX_ID}.completely_reverse_primaries`]).toBe(true);
-    expect(rig.commits).toEqual(["Reverse all"]);
+    expect(rig.commits).toEqual(["AgX reverse all"]);
+    expect(rig.details).toEqual(["On"]);
   });
 
   it("draws the curve in the Show curve section, whose toggle is named for the curve", () => {
@@ -438,6 +447,7 @@ describe("AgX", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Auto tune levels" })));
     expect(bag()[`${AGX_ID}.range_white_relative_ev`]).toBeCloseTo(Math.log2(Math.fround(2.88) / 0.18) * 1.1, 5);
     expect(rig.commits).toEqual(["AgX auto tune levels"]);
+    expect(rig.details[0]).toMatch(/^Black point -?[\d.]+ EV · White point -?[\d.]+ EV$/);
   });
 
   it("tunes against the params as they are when the measurement lands", async () => {
@@ -619,7 +629,8 @@ describe("filmic", () => {
     expect(filmicDirect(filmicBag()).shoulder).toBeCloseTo(40, 3);
     expect(rig.commits).toEqual([]);
     fireEvent.mouseUp(slider(/^Highlights/));
-    expect(rig.commits).toEqual(["Highlights"]);
+    expect(rig.commits).toEqual(["Filmic highlights"]);
+    expect(rig.details).toEqual(["40%"]);
   });
 
   it("keeps the shadows when highlights move", () => {
@@ -652,7 +663,7 @@ describe("filmic", () => {
     expect(filmicBag().auto_hardness).toBe(false);
     expect(filmicBag().output_power).toBeCloseTo(rendered, 9);
     expect(slider(/^Hardness/)).toBeTruthy();
-    expect(rig.commits).toEqual(["Auto adjust hardness"]);
+    expect(rig.commits).toEqual(["Filmic auto adjust hardness"]);
   });
 
   it("rescales both ends with the dynamic range scaling, re-derives the hardness, and commits the drag once", () => {
@@ -664,7 +675,7 @@ describe("filmic", () => {
     expect(now.black_point_source).toBeCloseTo(FILMIC_DEFAULTS.black_point_source * 1.1, 9);
     expect(now.white_point_source).toBeCloseTo(FILMIC_DEFAULTS.white_point_source * 1.1, 9);
     expect(now.output_power).toBeCloseTo(filmicPower({ ...now, auto_hardness: true }), 9);
-    expect(rig.commits).toEqual(["Range scaling"]);
+    expect(rig.commits).toEqual(["Filmic range scaling"]);
   });
 
   it("rescales the ends as -50 % does for a scaling typed past it", () => {
@@ -684,7 +695,7 @@ describe("filmic", () => {
     expect(now.grey_point_source).toBe(0.5);
     expect(now.black_point_source).toBeCloseTo(FILMIC_DEFAULTS.black_point_source - shift, 9);
     expect(now.white_point_source).toBeCloseTo(FILMIC_DEFAULTS.white_point_source + shift, 9);
-    expect(rig.commits).toEqual(["Middle grey"]);
+    expect(rig.commits).toEqual(["Filmic middle grey"]);
   });
 
   // As for AgX's; auto hardness writes the hardness with every scene write, so the start stores the one it keeps.
@@ -765,6 +776,13 @@ describe("filmic", () => {
 });
 
 describe("resetActive", () => {
+  it("says it put the defaults back", () => {
+    mount({ displayTransform: AGX_ID, bag: { [`${AGX_ID}.look_saturation`]: 1.7 } });
+    act(() => resetActive());
+    expect(rig.commits).toEqual(["AgX reset"]);
+    expect(rig.details).toEqual(["Defaults"]);
+  });
+
   it("leaves a photo on another transform alone", () => {
     mount({ displayTransform: "rendering.aces", bag: { [`${AGX_ID}.look_saturation`]: 1.7 } });
     act(() => resetActive());

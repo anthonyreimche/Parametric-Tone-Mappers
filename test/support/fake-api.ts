@@ -25,6 +25,7 @@ import type {
   NoticeOptions,
   PanelContribution,
   PanelProps,
+  ParamDisplay,
   ParamScope,
   PipelineContribution,
   RowProps,
@@ -71,6 +72,24 @@ function storeOf<Full extends object, Held extends Partial<Full>>(store: UseBoun
 function registeredDefault(pipelines: readonly PipelineContribution[], key: string): unknown {
   for (const c of pipelines) for (const u of c.params ?? []) if (`${c.id}.${u.key}` === key) return u.default;
   return undefined;
+}
+
+/** A stored value as the core's api.params.format shows it: through the uniform's display (shown = stored x scale
+ *  + offset, at most `decimals` decimals, the unit after it, or an option's name). */
+export function formatDisplay(display: ParamDisplay | undefined, value: number): string {
+  if (!display) return String(value);
+  const { scale = 1, offset = 0, unit = "", decimals = 2, options } = display;
+  if (options) {
+    const named = options.map((o, i) => (typeof o === "string" ? { value: i, label: o } : o)).find((o) => o.value === value);
+    return named ? named.label : String(value);
+  }
+  const text = String(Number((value * scale + offset).toFixed(decimals)));
+  return !unit ? text : unit === "%" || unit === "°" ? `${text}${unit}` : `${text} ${unit}`;
+}
+
+function formatStored(pipelines: readonly PipelineContribution[], key: string, value: number): string {
+  for (const c of pipelines) for (const u of c.params ?? []) if (`${c.id}.${u.key}` === key) return formatDisplay(u.display, value);
+  return String(value);
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -211,6 +230,8 @@ export interface Rig {
   develop: UseBoundStore<StoreApi<FakeDevelopState>>;
   /** The labels of the commits that recorded a step, oldest first. */
   commits: string[];
+  /** The detail each of those steps was committed with, in the same order. */
+  details: (string | undefined)[];
   captures: FloatCaptureOptions[];
   pipelines: PipelineContribution[];
   panels: PanelContribution[];
@@ -232,6 +253,7 @@ export interface RigOptions {
 
 export function fakeApi(o: RigOptions = {}): Rig {
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const captures: FloatCaptureOptions[] = [];
   const pipelines: PipelineContribution[] = [];
   const panels: PanelContribution[] = [];
@@ -254,11 +276,12 @@ export function fakeApi(o: RigOptions = {}): Rig {
       set((s) => ({ maskBags: { ...s.maskBags, [id]: bag } }));
       committed = { ...committed, maskBags: { ...committed.maskBags, [id]: bag } };
     },
-    commitEdit: async (label) => {
+    commitEdit: async (label, options) => {
       const now = lookOf(get());
       if (!get().photoId || same(now, committed)) return;
       committed = now;
       commits.push(label);
+      details.push(options?.detail);
     },
   }));
   // The look of the last step: the photo opens on one, as the core seeds its history with it.
@@ -270,7 +293,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
     getParam: (key) => develop.getState().paramBag[key] ?? registeredDefault(pipelines, key),
     getParams: () => develop.getState().paramBag,
     setParams: (patch) => develop.getState().setDynParams(patch),
-    commit: (label) => void develop.getState().commitEdit(label),
+    commit: (label, options) => void develop.getState().commitEdit(label, options),
   });
   const frame = o.frame;
   const api = fake<SafelightAPI>({
@@ -311,6 +334,10 @@ export function fakeApi(o: RigOptions = {}): Rig {
             },
           }),
     }, "api.develop"),
+    params: fake<SafelightAPI["params"]>(
+      { format: (key, value) => formatStored(pipelines, key, value) },
+      "api.params",
+    ),
     pipelines: fake<SafelightAPI["pipelines"]>({
       // The pick while it is registered, else the default while it is, else the built-in.
       effectiveId: (pick) => {
@@ -322,7 +349,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
       paramKeys: (id) => (pipelines.find((c) => c.id === id)?.params ?? []).map((u) => `${id}.${u.key}`),
     }, "api.pipelines"),
   }, "api");
-  return { api, develop, commits, captures, pipelines, panels, settings, notices };
+  return { api, develop, commits, details, captures, pipelines, panels, settings, notices };
 }
 
 /** The Masking panel's scope over one mask's bag (src/modules/develop/mask-scope.tsx):
@@ -345,7 +372,7 @@ export function maskScope(rig: Rig, initial: Record<string, unknown> = {}): Mask
         getParam: (key) => bag()[key] ?? registeredDefault(rig.pipelines, key),
         getParams: bag,
         setParams: (patch) => rig.develop.setState((s) => ({ maskBags: { ...s.maskBags, [id]: { ...bag(), ...patch } } })),
-        commit: (label) => void rig.develop.getState().commitEdit(label),
+        commit: (label, options) => void rig.develop.getState().commitEdit(label, options),
       }),
       [held],
     );
