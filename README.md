@@ -1,6 +1,6 @@
 # Parametric Tone Mappers
 
-A Safelight extension that adds three display transforms with all of their sliders, ported from their upstream modules, and a **Parametric Tone Mappers** panel in Develop to edit them. It needs Safelight 3.2.10 or later.
+A Safelight extension that adds three display transforms with all of their sliders, ported from their upstream modules, and a **Parametric Tone Mappers** panel in Develop to edit them. It needs Safelight 3.2.11 or later.
 
 - **AgX (parametric)**: a port of the upstream AgX module.
 - **Filmic RGB (parametric)**: a port of the upstream filmic rgb module, colour science v8.
@@ -101,6 +101,10 @@ All three transforms are per-pixel, with no texture reads. The counts are for th
 | Texture reads | 0 | 0 | 0 | 0 | 0 |
 
 The AgX count is with a tuned look and hue restore, and the Sigmoid RGB ratio count is on older version 1 edits, which convert to Rec2020 and back. Each transform binds its derived values as uniforms: AgX 28 vectors (6 mat3, 2 vec3, 7 vec4, 1 vec2), filmic 14 (2 mat3, 8 vec4) and Sigmoid 20 (6 mat3, 2 vec4), inside the 32-vector budget the core allows.
+
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the panel and the three transforms' names and descriptions follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names and the values History shows stay in English, because they are saved with the edit.
 
 ## Credits and licence
 

@@ -237,7 +237,13 @@ export interface Rig {
   panels: PanelContribution[];
   settings: Map<string, unknown>;
   notices: Notice[];
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
+
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 
 export interface RigOptions {
   bag?: Record<string, unknown>;
@@ -249,6 +255,9 @@ export interface RigOptions {
   frame?: FloatFrame | null | Promise<FloatFrame | null> | "missing" | "fails";
   /** The Preferences default a photo without a pick follows, at the start. */
   defaultTransform?: string;
+  /** The interface's language and its locale file. */
+  language?: string;
+  messages?: Readonly<Record<string, string>>;
 }
 
 export function fakeApi(o: RigOptions = {}): Rig {
@@ -259,6 +268,12 @@ export function fakeApi(o: RigOptions = {}): Rig {
   const panels: PanelContribution[] = [];
   const settings = new Map<string, unknown>();
   const notices: Notice[] = [];
+  const asked = new Set<string>();
+  const language = o.language ?? "en";
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(o.messages?.[key] ?? key, values);
+  };
   // The core's params are opaque to the extension; this object stands in.
   const params = {
     displayTransform: o.displayTransform ?? null,
@@ -309,6 +324,10 @@ export function fakeApi(o: RigOptions = {}): Rig {
       },
       "api.settings",
     ),
+    i18n: fake<SafelightAPI["i18n"]>(
+      { t, useT: () => t, language: () => language, useLanguage: () => language, onChange: () => () => {} },
+      "api.i18n",
+    ),
     components: fake<SafelightAPI["components"]>({ Panel, Slider }, "api.components"),
     ui: uiKit(notices),
     stores: fake<SafelightAPI["stores"]>(
@@ -349,7 +368,7 @@ export function fakeApi(o: RigOptions = {}): Rig {
       paramKeys: (id) => (pipelines.find((c) => c.id === id)?.params ?? []).map((u) => `${id}.${u.key}`),
     }, "api.pipelines"),
   }, "api");
-  return { api, develop, commits, details, captures, pipelines, panels, settings, notices };
+  return { api, develop, commits, details, captures, pipelines, panels, settings, notices, asked };
 }
 
 /** The Masking panel's scope over one mask's bag (src/modules/develop/mask-scope.tsx):

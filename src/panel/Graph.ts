@@ -84,13 +84,14 @@ const isFinitePoint = ([x, y]: [number, number]): boolean => Number.isFinite(x) 
 
 export function CurveGraph({ points, marker }: GraphData): ReactElement {
   const t = api().ui.tokens;
+  const say = api().i18n.useT();
   const pt = ([x, y]: [number, number]) => `${(x * SIZE).toFixed(2)},${((1 - y) * SIZE).toFixed(2)}`;
   return h(
     "svg",
     {
       viewBox: `0 0 ${SIZE} ${SIZE}`,
       role: "img",
-      "aria-label": "Curve",
+      "aria-label": say("Curve"),
       style: { width: "100%", aspectRatio: "1", background: t.surface0, border: `1px solid ${t.border}`, borderRadius: 4 },
     },
     h("line", { x1: 0, y1: SIZE, x2: SIZE, y2: 0, stroke: t.border, strokeWidth: 0.5 }),

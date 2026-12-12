@@ -96,9 +96,18 @@ interface SliderSpec {
 function slider({ label, tooltip, unit, value, min, max, ...rest }: SliderSpec): ReactElement {
   const host = api();
   const now = shown(value, rest.step);
-  const title = withUnit(tooltip, unit);
+  // The tooltip with its unit is one message, keyed by its English.
+  const title = host.i18n.t(withUnit(tooltip, unit));
   // A stored value past upstream's soft range widens the span to it, so the slider doesn't pull it back.
-  return h(host.components.Slider, { key: label, label, title, value: now, min: Math.min(min, now), max: Math.max(max, now), ...rest });
+  return h(host.components.Slider, {
+    key: label,
+    label: host.i18n.t(label),
+    title,
+    value: now,
+    min: Math.min(min, now),
+    max: Math.max(max, now),
+    ...rest,
+  });
 }
 
 const agxSpecial: Special<typeof AGX_PARAMS> = (c, p, gesture) => {
@@ -202,21 +211,22 @@ export function resetActive(): void {
   else if (id === SIGMOID_ID) resetTo(SIGMOID_UI);
 }
 
-const switchTitle = (name: string): string => `Render this photo with ${name} and edit its settings here`;
-
 function Inactive(): ReactElement {
   const ui = api().ui;
+  const t = api().i18n.useT();
+  const switchTitle = (name: string): string => t("Render this photo with {name} and edit its settings here", { name });
   return h(
     ui.Row,
     { gap: 6, wrap: true },
-    h(ui.Button, { title: switchTitle("AgX"), onClick: () => choose(AGX_ID, "AgX") }, "Use AgX (parametric)"),
-    h(ui.Button, { title: switchTitle("Filmic RGB"), onClick: () => choose(FILMIC_ID, "Filmic RGB") }, "Use Filmic RGB (parametric)"),
-    h(ui.Button, { title: switchTitle("Sigmoid"), onClick: () => choose(SIGMOID_ID, "Sigmoid") }, "Use Sigmoid (parametric)"),
+    h(ui.Button, { title: switchTitle("AgX"), onClick: () => choose(AGX_ID, "AgX") }, t("Use AgX (parametric)")),
+    h(ui.Button, { title: switchTitle("Filmic RGB"), onClick: () => choose(FILMIC_ID, "Filmic RGB") }, t("Use Filmic RGB (parametric)")),
+    h(ui.Button, { title: switchTitle("Sigmoid"), onClick: () => choose(SIGMOID_ID, "Sigmoid") }, t("Use Sigmoid (parametric)")),
   );
 }
 
 export function TonePanel(): ReactElement {
-  return h(api().components.Panel, { title: PANEL_TITLE, children: h(Transform, null) });
+  const t = api().i18n.useT();
+  return h(api().components.Panel, { id: PANEL_TITLE, title: t(PANEL_TITLE), children: h(Transform, null) });
 }
 
 function Transform(): ReactElement {
@@ -247,6 +257,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
   const host = api();
   const { useEffect, useRef, useState } = host.react;
   const kit = host.ui;
+  const t = host.i18n.useT();
   const dev = host.stores.useDevelopStore;
   const scope = host.develop.useParamScope();
   const tabKey = `${ui.id}.tab`;
@@ -325,8 +336,8 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     // A capture belongs to the photo and the transform it started on.
     const now = dev.getState();
     if (now.photoId !== photo || host.pipelines.effectiveId(now.params.displayTransform) !== ui.id) return;
-    if (stats === "unsupported") notice.current = kit.notify({ message: AUTO_UNSUPPORTED, tone: "warning" });
-    else if (stats === "no frame") notice.current = kit.notify({ message: AUTO_NO_FRAME, tone: "warning" });
+    if (stats === "unsupported") notice.current = kit.notify({ message: host.i18n.t(AUTO_UNSUPPORTED), tone: "warning" });
+    else if (stats === "no frame") notice.current = kit.notify({ message: host.i18n.t(AUTO_NO_FRAME), tone: "warning" });
     else {
       const patch = action.run(read(), stats);
       write(patch, action.label, summary(patch), action.raw);
@@ -353,8 +364,8 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
         return h(kit.Toggle, {
           key: c.key,
           checked: p[c.key] as boolean,
-          label: c.label,
-          title: c.tooltip,
+          label: t(c.label),
+          title: t(c.tooltip),
           onChange: (v: boolean) => write(one(c.key, v), c.label, v ? "On" : "Off"),
         });
       case "select": {
@@ -363,22 +374,22 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
         const offered = c.options.some(([o]) => o === v) ? v : c.options[1][0];
         const menu = h(kit.Select, {
           key: c.key,
-          ariaLabel: c.label,
-          title: c.tooltip,
+          ariaLabel: t(c.label),
+          title: t(c.tooltip),
           value: String(offered),
-          options: c.options.map(([o, label]) => ({ value: String(o), label })),
+          options: c.options.map(([o, label]) => ({ value: String(o), label: t(label) })),
           onChange: (s: string) => write(one(c.key, Number(s)), c.label, format(String(c.key), Number(s))),
         });
         // The heading of the section a menu opens names it; a field label would stack a second heading in the same look.
-        return i === 0 ? menu : h(kit.Field, { key: c.key, label: c.label }, menu);
+        return i === 0 ? menu : h(kit.Field, { key: c.key, label: t(c.label) }, menu);
       }
       case "action": {
         const unsupported = ui.actions[c.id]?.scene === true && !host.develop.captureFloatFrame;
         const greyed = c.enabled !== undefined && !c.enabled(p);
         return h(
           kit.Button,
-          { key: c.id, size: "sm", disabled: unsupported || greyed, title: unsupported ? AUTO_UNSUPPORTED : c.tooltip, onClick: () => void run(c.id) },
-          c.label,
+          { key: c.id, size: "sm", disabled: unsupported || greyed, title: t(unsupported ? AUTO_UNSUPPORTED : c.tooltip), onClick: () => void run(c.id) },
+          t(c.label),
         );
       }
       case "graph":
@@ -400,20 +411,20 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
           {
             variant: "ghost",
             size: "sm",
-            "aria-label": `${open ? "Hide" : "Show"} ${noun}`,
+            "aria-label": t(`${open ? "Hide" : "Show"} ${noun}`),
             onClick: () => {
               host.settings.set(openKey, !open);
               bump((n) => n + 1);
             },
           },
-          open ? "Hide" : "Show",
+          open ? t("Hide") : t("Show"),
         )
       : undefined;
-    return h(kit.Section, { key: s.title, title: s.title, right: toggle }, open ? h(kit.Stack, { gap: 2 }, ...s.controls.map(control)) : null);
+    return h(kit.Section, { key: s.title, title: t(s.title), right: toggle }, open ? h(kit.Stack, { gap: 2 }, ...s.controls.map(control)) : null);
   };
 
   const menu = (label: string, names: readonly string[], apply: (name: string) => void): ReactElement =>
-    h(kit.Select, { key: label, ariaLabel: label, placeholder: label, value: "", options: names.map((n) => ({ value: n, label: n })), onChange: apply });
+    h(kit.Select, { key: label, ariaLabel: t(label), placeholder: t(label), value: "", options: names.map((n) => ({ value: n, label: t(n) })), onChange: apply });
 
   // A tab upstream's GUI would hide gives way to the first, which is always shown.
   const tabs = ui.tabs.filter((t) => !t.when || t.when(p));
@@ -422,7 +433,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
   return h(
     kit.Stack,
     { gap: 10 },
-    (processVersion ?? 1) < 2 ? h("span", { title: OLDER_PROCESSING, style: { alignSelf: "flex-start" } }, h(kit.Badge, null, "Older processing")) : null,
+    (processVersion ?? 1) < 2 ? h("span", { title: t(OLDER_PROCESSING), style: { alignSelf: "flex-start" } }, h(kit.Badge, null, t("Older processing"))) : null,
     presets
       ? menu("Preset", presets.map((x) => x.name), (name) => {
           const preset = presets.find((x) => x.name === name);
@@ -432,7 +443,7 @@ function Body<T extends ParamTable>({ ui, processVersion }: BodyProps<T>): React
     tabs.length > 1
       ? h(kit.SegmentedControl, {
           value: active.value,
-          options: tabs.map((t) => ({ value: t.value, label: t.label, title: t.tooltip })),
+          options: tabs.map((spec) => ({ value: spec.value, label: t(spec.label), title: t(spec.tooltip) })),
           onChange: (v: string) => {
             host.settings.set(tabKey, v);
             setTab(v);
